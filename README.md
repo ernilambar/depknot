@@ -9,10 +9,6 @@ Reads `composer.lock`, `package-lock.json`, and `pnpm-lock.yaml`. Read-only.
 brew install ernilambar/tap/depknot
 ```
 
-Or download `depknot-darwin-arm64` from
-[GitHub Releases](https://github.com/ernilambar/depknot/releases), rename it to
-`depknot`, make it executable, and put it on your `PATH`.
-
 ## Usage
 
 ```sh
