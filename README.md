@@ -6,6 +6,12 @@ which need a constraint change, and which are blocked.
 Reads `composer.lock`, `package-lock.json`, and `pnpm-lock.yaml`. Read-only: it
 never installs, updates, or writes project files, and has no config file.
 
+## Install
+
+Download the `depknot_<version>_darwin_arm64.tar.gz` archive from
+[GitHub Releases](https://github.com/ernilambar/depknot/releases) and put
+`depknot` on your `PATH`. Every release publishes `checksums.txt`.
+
 ## Requirements
 
 - Apple Silicon (arm64) macOS 15 or later.
@@ -47,6 +53,27 @@ code is compatible. Run your tests after updating.
 | 0 | Ran; nothing matched `--fail-on` |
 | 1 | Ran; a displayed package matched `--fail-on` |
 | 2 | Tool error (bad flag, no lockfile, failure) |
+
+## Example
+
+```
+$ depknot
+depknot · package-lock.json · 5 direct deps · 700ms
+
+package.json
+  ✏️ 🔴  @types/node  24.10.1 → 26.6.11
+      26.6.11 is outside the current constraint "24.10.1".
+```
+
+## Privacy
+
+Only package names and version queries are sent to `repo.packagist.org` and
+`registry.npmjs.org`. No telemetry, no update check, no other network calls.
+
+## Docs
+
+- [Verdicts and reason codes](docs/verdicts.md)
+- [Comparison with other tools](docs/comparison.md)
 
 ## License
 

@@ -51,6 +51,27 @@ golangci-lint run
 - JSON schema v1 is frozen. Field names, field order, and `reason_code` values
   are public API; change `testdata/render/document.json` only deliberately.
 
+## Releasing
+
+Tag and push:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+`.github/workflows/release.yml` runs GoReleaser v2 on the tag: it builds the
+darwin/arm64 binary, writes `checksums.txt`, and publishes the GitHub Release.
+Homebrew packaging is maintained outside this repository.
+
+Validate the config and a snapshot build locally before tagging (install
+GoReleaser v2 with `brew install goreleaser`):
+
+```sh
+goreleaser check
+goreleaser release --snapshot --clean
+```
+
 ## Commits
 
 Plain imperative, capitalized, single-line subject with no body and no
