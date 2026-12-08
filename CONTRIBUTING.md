@@ -117,17 +117,18 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-`.github/workflows/release.yml` runs GoReleaser v2 on the tag: it builds the
-`depknot-darwin-arm64` binary, writes `checksums.txt`, and publishes the GitHub
-Release. Then bump the formula in the tap: `bin/release-formula depknot <version>`
-(first release: `bin/add-formula`).
+`.github/workflows/release.yml` runs on the tag: it builds
+`depknot-darwin-arm64` with `go build`, writes `checksums.txt`, and publishes
+the GitHub Release with the notes from `CHANGELOG.md`. Then bump the formula in
+the tap: `bin/release-formula depknot <version>` (first release:
+`bin/add-formula`).
 
-Validate the config and a snapshot build locally before tagging (install
-GoReleaser v2 with `brew install goreleaser`):
+Reproduce the release build locally:
 
 ```sh
-goreleaser check
-goreleaser release --snapshot --clean
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath \
+  -ldflags "-s -w -X main.version=<version>" -o /tmp/depknot-darwin-arm64 ./cmd/depknot
+shasum -a 256 /tmp/depknot-darwin-arm64
 ```
 
 ## Commits
