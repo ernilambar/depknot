@@ -61,7 +61,7 @@ func transitiveCooldown(ctx context.Context, eco ecosystem.Ecosystem, task scanT
 		if fetchErr != nil {
 			continue
 		}
-		matching := matchingCandidates(releases, required, task.graph.MinimumStability)
+		matching := matchingCandidates(releases, required)
 		if len(matching) == 0 {
 			continue
 		}
@@ -109,7 +109,7 @@ func requiredVersionGated(ctx context.Context, eco ecosystem.Ecosystem, task sca
 	if err != nil {
 		return false
 	}
-	matching := matchingCandidates(releases, required, task.graph.MinimumStability)
+	matching := matchingCandidates(releases, required)
 	if len(matching) == 0 {
 		return false
 	}
@@ -124,11 +124,15 @@ func requiredVersionGated(ctx context.Context, eco ecosystem.Ecosystem, task sca
 	return true
 }
 
-func matchingCandidates(releases []ecosystem.Release, required constraint.Constraint, minimumStability constraint.Stability) []candidate {
+func matchingCandidates(releases []ecosystem.Release, required constraint.Constraint) []candidate {
+	allowPrerelease := required.TargetsPrerelease()
 	matches := make([]candidate, 0, len(releases))
 	for _, release := range releases {
 		version, err := constraint.ParseVersion(release.Version)
-		if err != nil || version.Stability() < minimumStability || !required.Matches(version) {
+		if err != nil || !required.Matches(version) {
+			continue
+		}
+		if version.IsPrerelease() && !allowPrerelease {
 			continue
 		}
 		matches = append(matches, candidate{release: release, version: version})

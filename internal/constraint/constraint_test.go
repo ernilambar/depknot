@@ -206,12 +206,25 @@ func TestComposerStability(t *testing.T) {
 	if got := c.Stability(); got != StabilityBeta {
 		t.Errorf("Stability() = %v, want %v", got, StabilityBeta)
 	}
+	if !c.TargetsPrerelease() {
+		t.Error("TargetsPrerelease() = false, want true for an @beta constraint")
+	}
+	c, err = ParseComposer("^1.2.3-beta.1")
+	if err != nil {
+		t.Fatalf("ParseComposer: %v", err)
+	}
+	if !c.TargetsPrerelease() {
+		t.Error("TargetsPrerelease() = false, want true for an explicit pre-release bound")
+	}
 	c, err = ParseComposer(">=1.0")
 	if err != nil {
 		t.Fatalf("ParseComposer: %v", err)
 	}
 	if got := c.Stability(); got != StabilityStable {
 		t.Errorf("default Stability() = %v, want stable", got)
+	}
+	if c.TargetsPrerelease() {
+		t.Error("TargetsPrerelease() = true, want false for a stable constraint")
 	}
 }
 

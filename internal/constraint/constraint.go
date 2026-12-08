@@ -41,6 +41,7 @@ type Constraint struct {
 	branch         string
 	commit         string
 	stability      Stability
+	prerelease     bool
 	gatePrerelease bool
 }
 
@@ -59,6 +60,13 @@ func (c Constraint) BranchCommit() string { return c.commit }
 
 // Stability returns the most permissive stability flag in the constraint.
 func (c Constraint) Stability() Stability { return c.stability }
+
+// TargetsPrerelease reports whether the constraint references a pre-release
+// channel: a stability flag below stable, an explicit pre-release version, or a
+// VCS branch.
+func (c Constraint) TargetsPrerelease() bool {
+	return c.prerelease || c.stability != StabilityStable
+}
 
 // Matches reports whether v satisfies the constraint. Branch constraints never
 // match a tagged release.
@@ -146,6 +154,7 @@ func parse(raw string, mode parseMode) (Constraint, error) {
 					return Constraint{}, newParseError(ecosystem, c.raw, "branch constraint must stand alone")
 				}
 				c.branch, c.commit = branch, commit
+				c.prerelease = true
 				if stability < c.stability {
 					c.stability = stability
 				}
@@ -159,6 +168,9 @@ func parse(raw string, mode parseMode) (Constraint, error) {
 		if hasFlag && stability < c.stability {
 			c.stability = stability
 		}
+		if hasPrereleaseComparator(comps) {
+			c.prerelease = true
+		}
 		if mode == modeComposer {
 			comps = composerDevBounds(comps)
 		}
@@ -168,6 +180,17 @@ func parse(raw string, mode parseMode) (Constraint, error) {
 		return Constraint{}, newParseError(ecosystem, c.raw, "branch constraint must stand alone")
 	}
 	return c, nil
+}
+
+// hasPrereleaseComparator reports whether any comparator names a pre-release
+// version before Composer's -dev bounds are synthesized.
+func hasPrereleaseComparator(comps []comparator) bool {
+	for _, comp := range comps {
+		if comp.version.IsPrerelease() {
+			return true
+		}
+	}
+	return false
 }
 
 // tokenize splits an AND group and joins an operator that stands alone with

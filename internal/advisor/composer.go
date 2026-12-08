@@ -62,7 +62,7 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 		return unknownResult(task, reason, err.Error())
 	}
 	notes := composerNotes(task, releases)
-	candidates := selectComposerCandidates(releases, installed, root, task.graph.MinimumStability, task.graph.PreferStable)
+	candidates := selectComposerCandidates(releases, installed, root, task.graph.PreferStable)
 	if len(candidates) == 0 {
 		pkg.Status = render.StatusAvailable
 		pkg.ReasonCode = render.ReasonFitsConstraint
@@ -125,8 +125,8 @@ func unknownResult(task scanTask, reason render.ReasonCode, message string) scan
 	return scanResult{pkg: pkg}
 }
 
-func selectComposerCandidates(releases []ecosystem.Release, installed constraint.Version, root constraint.Constraint, minimumStability constraint.Stability, preferStable bool) []candidate {
-	effectiveMinimum := min(minimumStability, root.Stability())
+func selectComposerCandidates(releases []ecosystem.Release, installed constraint.Version, root constraint.Constraint, preferStable bool) []candidate {
+	allowPrerelease := root.TargetsPrerelease()
 	seen := make(map[string]struct{}, len(releases))
 	candidates := make([]candidate, 0, len(releases))
 	for _, release := range releases {
@@ -135,7 +135,10 @@ func selectComposerCandidates(releases []ecosystem.Release, installed constraint
 		}
 		seen[release.Version] = struct{}{}
 		version, err := constraint.ParseVersion(release.Version)
-		if err != nil || version.Stability() < effectiveMinimum || constraint.Compare(version, installed) <= 0 {
+		if err != nil || constraint.Compare(version, installed) <= 0 {
+			continue
+		}
+		if version.IsPrerelease() && !allowPrerelease {
 			continue
 		}
 		candidates = append(candidates, candidate{release: release, version: version})
@@ -374,7 +377,7 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 				continue
 			}
 			releases, fetchErr := eco.Versions(ctx, name)
-			if fetchErr == nil && len(matchingCandidates(releases, required, task.graph.MinimumStability)) > 0 {
+			if fetchErr == nil && len(matchingCandidates(releases, required)) > 0 {
 				coUpdates = append(coUpdates, name+" "+raw)
 				continue
 			}

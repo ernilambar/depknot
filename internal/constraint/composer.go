@@ -40,7 +40,8 @@ func expandComposer(op tokenOp, p partial) ([]comparator, error) {
 // composerDevBounds lowers each >= and < bound without a stability suffix to
 // its -dev form, as Composer's VersionParser does: ^10.0 means
 // >=10.0.0-dev <11.0.0-dev, so 10.0.0-alpha3 matches and 11.0.0-alpha1 does
-// not. Stability filtering happens separately, against minimum-stability.
+// not. Stability filtering happens separately, against the constraint's
+// stability channel.
 func composerDevBounds(comps []comparator) []comparator {
 	for i, comp := range comps {
 		if (comp.op == OpGreaterEqual || comp.op == OpLess) && !comp.version.IsPrerelease() {

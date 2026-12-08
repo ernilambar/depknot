@@ -376,7 +376,7 @@ func TestLockedVersionFallsBackToAlias(t *testing.T) {
 	}
 }
 
-func TestScanPrereleaseInsideCaretWithDevStability(t *testing.T) {
+func TestScanPrereleaseIgnoredWithoutPrereleaseConstraint(t *testing.T) {
 	eco := &fakeEcosystem{
 		graph: ecosystem.Graph{
 			Direct: []ecosystem.DirectDependency{{Name: "vendor/pkg", Constraint: "^10.0"}},
@@ -393,6 +393,38 @@ func TestScanPrereleaseInsideCaretWithDevStability(t *testing.T) {
 	pkg := scanFake(t, eco, Options{IncludeDev: true}).Packages[0]
 	if pkg.Status != render.StatusAvailable {
 		t.Fatalf("status = %q reason = %q, want available", pkg.Status, pkg.Reason)
+	}
+	if pkg.Latest != "10.0.0-alpha2" {
+		t.Errorf("latest = %q, want installed 10.0.0-alpha2", pkg.Latest)
+	}
+	if pkg.Target != nil {
+		t.Errorf("target = %q, want nil", *pkg.Target)
+	}
+}
+
+func TestScanPrereleaseAllowedByConstraintChannel(t *testing.T) {
+	eco := &fakeEcosystem{
+		graph: ecosystem.Graph{
+			Direct: []ecosystem.DirectDependency{{Name: "vendor/pkg", Constraint: "^10.0@dev"}},
+			Packages: []ecosystem.Locked{
+				{Name: "vendor/pkg", Version: "10.0.0-alpha2"},
+			},
+			MinimumStability: constraint.StabilityStable,
+			PreferStable:     true,
+		},
+		releases: map[string][]ecosystem.Release{
+			"vendor/pkg": {{Version: "10.0.0-alpha3"}, {Version: "10.0.0-alpha2"}},
+		},
+	}
+	pkg := scanFake(t, eco, Options{IncludeDev: true}).Packages[0]
+	if pkg.Status != render.StatusAvailable {
+		t.Fatalf("status = %q reason = %q, want available", pkg.Status, pkg.Reason)
+	}
+	if pkg.Latest != "10.0.0-alpha3" {
+		t.Errorf("latest = %q, want 10.0.0-alpha3", pkg.Latest)
+	}
+	if pkg.Target == nil || *pkg.Target != "10.0.0-alpha3" {
+		t.Errorf("target = %v, want 10.0.0-alpha3", pkg.Target)
 	}
 }
 
