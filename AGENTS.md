@@ -21,9 +21,11 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 - Lint: `golangci-lint run`
 - Format: `gofmt -w .`
 - Format check: `gofmt -l .`
+- Changelog: `npx --yes @nilambar/flatlog@2.1.0 <command>` (`bullet`, `release`, `next`, `validate`); needs Node
 
 ## Conventions
 
+- **`CHANGELOG.md` is managed by flatlog.** Add entries with `flatlog bullet`, cut versions with `flatlog release`, and run `flatlog validate` before committing. The release workflow publishes `flatlog get-release-notes` output as the GitHub release body.
 - **The tool name lives only in `internal/brand`.** Use `brand.Name`, `brand.RepoURL`, and `brand.UserAgent`; never hard-code the name in Go source. `TestNameStaysInBrandPackage` enforces this and exempts only import paths.
 - **Read-only by design.** The tool never installs, updates, or writes project files, and has no config file. Do not add mutating commands or runtime writes.
 - **`unknown` beats a false `available`.** Map parse failures (`*constraint.ParseError`), auth errors (`registry.IsAuth`), and unreachable registries to `unknown`. `available` means installable, never compatible.
