@@ -1,0 +1,60 @@
+{
+  "schema_version": "1",
+  "generated_at": "2026-12-08T05:30:00Z",
+  "summary": {
+    "available": 3,
+    "cooldown": 1,
+    "needs_constraint_change": 1,
+    "blocked": 1,
+    "unknown": 0,
+    "suggested_commands": [
+      "composer update phpcompatibility/phpcompatibility-wp"
+    ]
+  },
+  "policies": [
+    {
+      "ecosystem": "npm",
+      "manager": "pnpm",
+      "min_release_age": "72h",
+      "source": "pnpm-workspace.yaml",
+      "excludes": []
+    }
+  ],
+  "packages": [
+    {
+      "name": "slevomat/coding-standard",
+      "ecosystem": "composer",
+      "manifest": "composer.json",
+      "dependency_type": "dev",
+      "installed": "8.22.1",
+      "latest": "8.32.0",
+      "target": null,
+      "bump": "minor",
+      "status": "blocked",
+      "reason_code": "shared_dependency_conflict",
+      "reason": "8.23+ needs squizlabs/php_codesniffer ^4; wp-coding-standards/wpcs 3.4.0 requires ^3.13.",
+      "blockers": [
+        {
+          "type": "shared_dependency",
+          "package": "wp-coding-standards/wpcs",
+          "version": "3.4.0",
+          "via": "squizlabs/php_codesniffer",
+          "constraint": "^3.13"
+        }
+      ],
+      "warnings": [],
+      "next_action": {
+        "type": "none",
+        "note": "Unblocks when wpcs supports PHP_CodeSniffer 4."
+      }
+    }
+  ],
+  "notes": [
+    {
+      "code": "commit_pin",
+      "package": "php-parallel-lint/php-parallel-lint",
+      "message": "Pinned to dev-develop#186aee3 (untagged commit)."
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,8 @@
+{
+  "responses": {
+    "https://repo.packagist.org/p2/psr/log.json": {
+      "file": "psr-log.json",
+      "status": 200
+    }
+  }
+}

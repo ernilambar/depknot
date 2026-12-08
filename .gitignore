@@ -1,0 +1,4 @@
+/depknot
+/dist/
+*.test
+coverage.out

@@ -1,0 +1,109 @@
+package constraint
+
+import "testing"
+
+func TestParseVersion(t *testing.T) {
+	valid := []string{
+		"1",
+		"1.2",
+		"1.2.3",
+		"v1.2.3",
+		"1.2.3-beta.1",
+		"1.2.3-RC1",
+		"1.2.3.4",
+		"1.2.3+build.5",
+		"1.2.3-stable",
+	}
+	for _, input := range valid {
+		if _, err := ParseVersion(input); err != nil {
+			t.Errorf("ParseVersion(%q) returned error: %v", input, err)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"1.",
+		"1..2",
+		"1.2.3-",
+		"1.2.3+",
+		"dev-main",
+		"1.2.x",
+		"latest",
+	}
+	for _, input := range invalid {
+		if _, err := ParseVersion(input); err == nil {
+			t.Errorf("ParseVersion(%q) succeeded, want error", input)
+		}
+	}
+}
+
+func TestVersionString(t *testing.T) {
+	for _, input := range []string{"1.2.3", "v1.2.3", "1.2.3-beta.1"} {
+		v, err := ParseVersion(input)
+		if err != nil {
+			t.Fatalf("ParseVersion(%q): %v", input, err)
+		}
+		if got := v.String(); got != input {
+			t.Errorf("String() = %q, want %q", got, input)
+		}
+	}
+}
+
+func TestCompare(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want int
+	}{
+		{"1.0.0", "1.0.1", -1},
+		{"1.2", "1.2.0", 0},
+		{"v1.2.3", "1.2.3", 0},
+		{"1.2.3+build", "1.2.3", 0},
+		{"1.2.3-stable", "1.2.3", 0},
+		{"1.2.3.4", "1.2.3", 1},
+		{"1.2.3-alpha", "1.2.3-beta", -1},
+		{"1.2.3-rc.1", "1.2.3", -1},
+		{"1.2.3-beta.2", "1.2.3-beta.10", -1},
+		{"1.2.3-beta.2", "1.2.3-beta.2.1", -1},
+		{"1.2.3-dev", "1.2.3-alpha", -1},
+		{"1.2.3-p1", "1.2.3", 1},
+		{"1.2.3-patch1", "1.2.3-p2", -1},
+	}
+	for _, tc := range tests {
+		a, err := ParseVersion(tc.a)
+		if err != nil {
+			t.Fatalf("ParseVersion(%q): %v", tc.a, err)
+		}
+		b, err := ParseVersion(tc.b)
+		if err != nil {
+			t.Fatalf("ParseVersion(%q): %v", tc.b, err)
+		}
+		if got := Compare(a, b); got != tc.want {
+			t.Errorf("Compare(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
+func TestParseStability(t *testing.T) {
+	tests := map[string]Stability{
+		"dev":    StabilityDev,
+		"alpha":  StabilityAlpha,
+		"a":      StabilityAlpha,
+		"beta":   StabilityBeta,
+		"b":      StabilityBeta,
+		"RC":     StabilityRC,
+		"stable": StabilityStable,
+	}
+	for input, want := range tests {
+		got, err := ParseStability(input)
+		if err != nil {
+			t.Errorf("ParseStability(%q): %v", input, err)
+			continue
+		}
+		if got != want {
+			t.Errorf("ParseStability(%q) = %v, want %v", input, got, want)
+		}
+	}
+	if _, err := ParseStability("gamma"); err == nil {
+		t.Error("ParseStability(\"gamma\") succeeded, want error")
+	}
+}
