@@ -1,0 +1,112 @@
+package composer
+
+import (
+	"context"
+	"testing"
+
+	"github.com/ernilambar/depknot/internal/ecosystem"
+	"github.com/ernilambar/depknot/internal/registry"
+)
+
+func TestParseRealFixture(t *testing.T) {
+	c := New(nil)
+	projects, err := c.Detect("../../../testdata/composer/dashkit")
+	if err != nil {
+		t.Fatalf("Detect: %v", err)
+	}
+	if len(projects) != 1 {
+		t.Fatalf("Detect returned %d projects, want 1", len(projects))
+	}
+	graph, err := c.Parse(projects[0])
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if len(graph.Direct) != 6 {
+		t.Errorf("direct dependencies = %d, want 6", len(graph.Direct))
+	}
+	if len(graph.Packages) != 14 {
+		t.Errorf("locked packages = %d, want 14", len(graph.Packages))
+	}
+	if graph.MinimumStability != 0 || !graph.PreferStable {
+		t.Errorf("stability = %v, prefer-stable = %v", graph.MinimumStability, graph.PreferStable)
+	}
+	locked := findLocked(graph, "slevomat/coding-standard")
+	if locked.Version != "8.22.1" {
+		t.Errorf("slevomat version = %q, want 8.22.1", locked.Version)
+	}
+	if locked.Requires["squizlabs/php_codesniffer"] != "^3.13.4" {
+		t.Errorf("slevomat phpcs requirement = %q", locked.Requires["squizlabs/php_codesniffer"])
+	}
+}
+
+func TestVersionsExpandMinifiedMetadata(t *testing.T) {
+	transport, err := registry.NewRecordedTransport("../../../testdata/registry/index.json")
+	if err != nil {
+		t.Fatalf("NewRecordedTransport: %v", err)
+	}
+	c := New(registry.New(registry.Options{Transport: transport}))
+	releases, err := c.Versions(context.Background(), "slevomat/coding-standard")
+	if err != nil {
+		t.Fatalf("Versions: %v", err)
+	}
+	inherited := findRelease(releases, "8.31.2")
+	if got := inherited.Requires["squizlabs/php_codesniffer"]; got != "^4.0.4" {
+		t.Errorf("8.31.2 inherited phpcs requirement = %q, want ^4.0.4", got)
+	}
+	installed := findRelease(releases, "8.22.1")
+	if got := installed.Requires["squizlabs/php_codesniffer"]; got != "^3.13.4" {
+		t.Errorf("8.22.1 phpcs requirement = %q, want ^3.13.4", got)
+	}
+}
+
+func TestVersionsIncludeDevOnlyWhenNeeded(t *testing.T) {
+	transport, err := registry.NewRecordedTransport("../../../testdata/registry/index.json")
+	if err != nil {
+		t.Fatalf("NewRecordedTransport: %v", err)
+	}
+	c := New(registry.New(registry.Options{Transport: transport}))
+	stable, err := c.Versions(context.Background(), "slevomat/coding-standard")
+	if err != nil {
+		t.Fatalf("Versions: %v", err)
+	}
+	if hasRelease(stable, "dev-master") {
+		t.Fatal("stable fetch included dev-master")
+	}
+	c.includeDev.Store(true)
+	withDev, err := c.Versions(context.Background(), "slevomat/coding-standard")
+	if err != nil {
+		t.Fatalf("Versions with dev: %v", err)
+	}
+	if !hasRelease(withDev, "dev-master") {
+		t.Fatal("dev fetch did not include dev-master")
+	}
+}
+
+func TestVersionsRejectInvalidPackageName(t *testing.T) {
+	c := New(registry.New(registry.Options{}))
+	if _, err := c.Versions(context.Background(), "../secret"); err == nil {
+		t.Fatal("Versions accepted an invalid package name")
+	}
+}
+
+func findLocked(graph ecosystem.Graph, name string) ecosystem.Locked {
+	for _, pkg := range graph.Packages {
+		if pkg.Name == name {
+			return pkg
+		}
+	}
+	return ecosystem.Locked{}
+}
+
+func findRelease(releases []ecosystem.Release, version string) ecosystem.Release {
+	for _, release := range releases {
+		if release.Version == version {
+			return release
+		}
+	}
+	return ecosystem.Release{}
+}
+
+func hasRelease(releases []ecosystem.Release, version string) bool {
+	return findRelease(releases, version).Version != ""
+}

@@ -83,6 +83,29 @@ func TestCompare(t *testing.T) {
 	}
 }
 
+func TestVersionStability(t *testing.T) {
+	tests := map[string]Stability{
+		"1.0.0":         StabilityStable,
+		"1.0.0-p1":      StabilityStable,
+		"1.0.0-dev":     StabilityDev,
+		"1.0.0-alpha1":  StabilityAlpha,
+		"1.0.0-a2":      StabilityAlpha,
+		"1.0.0-beta2":   StabilityBeta,
+		"1.0.0-b3":      StabilityBeta,
+		"1.0.0-RC1":     StabilityRC,
+		"1.0.0-preview": StabilityDev,
+	}
+	for input, want := range tests {
+		version, err := ParseVersion(input)
+		if err != nil {
+			t.Fatalf("ParseVersion(%q): %v", input, err)
+		}
+		if got := version.Stability(); got != want {
+			t.Errorf("Stability(%q) = %v, want %v", input, got, want)
+		}
+	}
+}
+
 func TestParseStability(t *testing.T) {
 	tests := map[string]Stability{
 		"dev":    StabilityDev,

@@ -3,6 +3,22 @@
     "https://repo.packagist.org/p2/psr/log.json": {
       "file": "psr-log.json",
       "status": 200
+    },
+    "https://repo.packagist.org/p2/slevomat/coding-standard.json": {
+      "file": "slevomat-coding-standard.json",
+      "status": 200
+    },
+    "https://repo.packagist.org/p2/slevomat/coding-standard~dev.json": {
+      "file": "slevomat-coding-standard-dev.json",
+      "status": 200
+    },
+    "https://repo.packagist.org/p2/squizlabs/php_codesniffer.json": {
+      "file": "php-codesniffer.json",
+      "status": 200
+    },
+    "https://repo.packagist.org/p2/squizlabs/php_codesniffer~dev.json": {
+      "file": "php-codesniffer-dev.json",
+      "status": 200
     }
   }
 }

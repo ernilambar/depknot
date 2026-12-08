@@ -116,6 +116,34 @@ func (v Version) IsPrerelease() bool {
 	return len(v.pre) > 0 && !isPostRelease(v.pre)
 }
 
+// Stability classifies the version using Composer's stability ordering.
+func (v Version) Stability() Stability {
+	if len(v.pre) == 0 || isPostRelease(v.pre) {
+		return StabilityStable
+	}
+	prefix := strings.ToLower(v.pre[0])
+	switch {
+	case matchesStabilityToken(prefix, "dev"):
+		return StabilityDev
+	case matchesStabilityToken(prefix, "alpha"), matchesStabilityToken(prefix, "a"):
+		return StabilityAlpha
+	case matchesStabilityToken(prefix, "beta"), matchesStabilityToken(prefix, "b"):
+		return StabilityBeta
+	case matchesStabilityToken(prefix, "rc"):
+		return StabilityRC
+	default:
+		return StabilityDev
+	}
+}
+
+func matchesStabilityToken(token, name string) bool {
+	if token == name {
+		return true
+	}
+	rest, ok := strings.CutPrefix(token, name)
+	return ok && isDigits(rest)
+}
+
 func (v Version) segment(i int) uint64 {
 	if i < len(v.segments) {
 		return v.segments[i]

@@ -1,0 +1,140 @@
+package render
+
+import (
+	"fmt"
+	"io"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/ernilambar/depknot/internal/brand"
+)
+
+// WriteTable writes a terminal-friendly report. When all is false, each
+// manifest group is capped at 20 package rows.
+func WriteTable(w io.Writer, doc Document, all bool) error {
+	var b strings.Builder
+	direct := make(map[string]struct{}, len(doc.Packages))
+	for _, pkg := range doc.Packages {
+		direct[pkg.Name] = struct{}{}
+	}
+	for _, note := range doc.Notes {
+		if note.Code == "dev_branch" || note.Code == "commit_pin" {
+			direct[note.Package] = struct{}{}
+		}
+	}
+	_, _ = fmt.Fprintf(&b, "%s · %d direct deps\n", brand.Name, len(direct))
+	if len(doc.Packages) == 0 {
+		b.WriteString("No direct dependencies matched.\n")
+	}
+
+	groups := make(map[string][]Package)
+	var manifests []string
+	for _, pkg := range doc.Packages {
+		if _, ok := groups[pkg.Manifest]; !ok {
+			manifests = append(manifests, pkg.Manifest)
+		}
+		groups[pkg.Manifest] = append(groups[pkg.Manifest], pkg)
+	}
+	for _, manifest := range manifests {
+		packages := groups[manifest]
+		_, _ = fmt.Fprintf(&b, "\n%s\n", manifest)
+		tw := tabwriter.NewWriter(&b, 0, 4, 2, ' ', 0)
+		limit := len(packages)
+		if !all && limit > 20 {
+			limit = 20
+		}
+		for _, pkg := range packages[:limit] {
+			writePackageRow(tw, pkg)
+		}
+		if err := tw.Flush(); err != nil {
+			return err
+		}
+		if limit < len(packages) {
+			_, _ = fmt.Fprintf(&b, "  +%d more\n", len(packages)-limit)
+		}
+	}
+
+	if len(doc.Notes) > 0 {
+		b.WriteString("\nNotes\n")
+		for _, note := range doc.Notes {
+			_, _ = fmt.Fprintf(&b, "  - %s: %s\n", note.Package, note.Message)
+		}
+	}
+	if len(doc.Summary.SuggestedCommands) > 0 {
+		b.WriteString("\nSuggested\n")
+		for _, command := range doc.Summary.SuggestedCommands {
+			_, _ = fmt.Fprintf(&b, "  %s\n", command)
+		}
+	}
+	if allUpToDate(doc) {
+		b.WriteString("\nAll up to date.\n")
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+func writePackageRow(w io.Writer, pkg Package) {
+	symbol := statusSymbol(pkg.Status)
+	bump := bumpSymbol(pkg.Bump)
+	versions := pkg.Installed
+	if pkg.Latest != pkg.Installed {
+		versions += " → " + pkg.Latest
+	}
+	_, _ = fmt.Fprintf(w, "  %s %s\t%s\t%s\n", symbol, bump, pkg.Name, versions)
+	for _, warning := range pkg.Warnings {
+		_, _ = fmt.Fprintf(w, "      ⚠ %s\n", warning.Message)
+	}
+	if pkg.Status != StatusAvailable {
+		_, _ = fmt.Fprintf(w, "      %s\n", pkg.Reason)
+	}
+	if pkg.Target != nil && *pkg.Target != pkg.Latest {
+		_, _ = fmt.Fprintf(w, "      highest installable: %s\n", *pkg.Target)
+	} else if pkg.Status == StatusBlocked && pkg.Target == nil {
+		_, _ = fmt.Fprintf(w, "      highest installable: %s\n", pkg.Installed)
+	}
+}
+
+func statusSymbol(status Status) string {
+	switch status {
+	case StatusBlocked:
+		return "⛔"
+	case StatusCooldown:
+		return "⏳"
+	case StatusNeedsConstraintChange:
+		return "✏️"
+	case StatusUnknown:
+		return "❔"
+	default:
+		return "✅"
+	}
+}
+
+func bumpSymbol(bump Bump) string {
+	switch bump {
+	case BumpMajor:
+		return "🔴"
+	case BumpMinor:
+		return "🟡"
+	case BumpPatch:
+		return "🟢"
+	default:
+		return "⚪"
+	}
+}
+
+func allUpToDate(doc Document) bool {
+	if len(doc.Packages) == 0 || doc.Summary.Unknown != 0 {
+		return false
+	}
+	for _, note := range doc.Notes {
+		if note.Code == "dev_branch" || note.Code == "commit_pin" {
+			return false
+		}
+	}
+	for _, pkg := range doc.Packages {
+		if pkg.Status != StatusAvailable || pkg.Bump != BumpNone {
+			return false
+		}
+	}
+	return true
+}

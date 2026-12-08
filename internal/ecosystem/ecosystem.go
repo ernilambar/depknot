@@ -5,6 +5,8 @@ package ecosystem
 import (
 	"context"
 	"time"
+
+	"github.com/ernilambar/depknot/internal/constraint"
 )
 
 // DependencyType distinguishes runtime dependencies from development ones.
@@ -27,19 +29,30 @@ type Project struct {
 
 // Locked is one package entry from a lockfile.
 type Locked struct {
-	Name      string
-	Version   string
-	Type      DependencyType
-	Direct    bool
-	Requires  map[string]string
-	Conflicts map[string]string
-	Replaces  map[string]string
-	Provides  map[string]string
+	Name        string
+	Version     string
+	Type        DependencyType
+	PackageType string
+	Direct      bool
+	Requires    map[string]string
+	Conflicts   map[string]string
+	Replaces    map[string]string
+	Provides    map[string]string
+}
+
+// DirectDependency is a package required by the root manifest.
+type DirectDependency struct {
+	Name       string
+	Constraint string
+	Type       DependencyType
 }
 
 // Graph is the locked dependency graph for a project.
 type Graph struct {
-	Packages []Locked
+	Packages         []Locked
+	Direct           []DirectDependency
+	MinimumStability constraint.Stability
+	PreferStable     bool
 }
 
 // Release is one version of a package published to a registry.
@@ -48,6 +61,11 @@ type Release struct {
 	PublishedAt time.Time
 	Requires    map[string]string
 	Conflicts   map[string]string
+	Replaces    map[string]string
+	Provides    map[string]string
+	Type        string
+	Abandoned   bool
+	Replacement string
 }
 
 // ReleaseAgePolicy is a normalized release-age gate.
