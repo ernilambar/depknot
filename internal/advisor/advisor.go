@@ -67,6 +67,7 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 	}
 
 	projectCount := 0
+	packageMatched := opts.Package == ""
 	lockfiles := make(map[string]struct{})
 	var results []scanResult
 	for _, eco := range s.Ecosystems {
@@ -82,6 +83,14 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 			graph, parseErr := eco.Parse(project)
 			if parseErr != nil {
 				return doc, parseErr
+			}
+			if !packageMatched {
+				for _, dep := range graph.Direct {
+					if dep.Name == opts.Package {
+						packageMatched = true
+						break
+					}
+				}
 			}
 			projectPolicy, policyErr := eco.Policy(project)
 			if policyErr != nil {
@@ -140,6 +149,9 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 	}
 	if projectCount == 0 {
 		return doc, fmt.Errorf("no supported manifest and lockfile found in %s", dir)
+	}
+	if !packageMatched {
+		return doc, fmt.Errorf("package %q is not a direct dependency in %s", opts.Package, dir)
 	}
 	for _, result := range results {
 		doc.Packages = append(doc.Packages, result.pkg)

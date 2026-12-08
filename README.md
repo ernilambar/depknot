@@ -19,7 +19,7 @@ depknot [path]     # scan another directory
 | Flag | Meaning |
 |---|---|
 | `--json` | Print JSON instead of a table |
-| `--package <name>` | Scan one direct dependency |
+| `--package <name>` | Scan one direct dependency (exits 2 if it is not one) |
 | `--no-dev` | Skip development dependencies |
 | `--warn-newer-than <age>` | Warn about releases newer than this (default `7d`; also `168h`, `2w`) |
 | `-v`, `--verbose` | Show every package, warning, and note |
