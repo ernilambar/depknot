@@ -10,6 +10,8 @@ import (
 	"github.com/ernilambar/depknot/internal/brand"
 	"github.com/ernilambar/depknot/internal/ecosystem"
 	"github.com/ernilambar/depknot/internal/ecosystem/composer"
+	"github.com/ernilambar/depknot/internal/ecosystem/npm"
+	"github.com/ernilambar/depknot/internal/ecosystem/pnpm"
 	"github.com/ernilambar/depknot/internal/registry"
 	"github.com/ernilambar/depknot/internal/render"
 	"github.com/spf13/cobra"
@@ -87,7 +89,7 @@ func runScan(cmd *cobra.Command, path string, opts *scanOptions) error {
 	}
 	client := registry.New(registry.Options{UserAgent: brand.UserAgent(version), Cache: cache})
 	scanner := advisor.Scanner{
-		Ecosystems: []ecosystem.Ecosystem{composer.New(client)},
+		Ecosystems: []ecosystem.Ecosystem{composer.New(client), npm.New(client), pnpm.New(client)},
 		Now:        time.Now,
 	}
 	doc, err := scanner.Scan(cmd.Context(), path, advisor.Options{

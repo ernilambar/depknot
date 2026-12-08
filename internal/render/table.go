@@ -37,7 +37,7 @@ func WriteTable(w io.Writer, doc Document, all bool) error {
 	}
 	for _, manifest := range manifests {
 		packages := groups[manifest]
-		_, _ = fmt.Fprintf(&b, "\n%s%s\n", manifest, policySuffix(doc, manifest))
+		_, _ = fmt.Fprintf(&b, "\n%s%s\n", manifest, policySuffix(doc, manifest, packages))
 		tw := tabwriter.NewWriter(&b, 0, 4, 2, ' ', 0)
 		limit := len(packages)
 		if !all && limit > 20 {
@@ -88,7 +88,7 @@ func writePackageRow(w io.Writer, pkg Package) {
 	for _, warning := range pkg.Warnings {
 		_, _ = fmt.Fprintf(w, "      ⚠ %s\n", warning.Message)
 	}
-	if pkg.Status != StatusAvailable && pkg.Status != StatusCooldown {
+	if pkg.Status != StatusAvailable && (pkg.Status != StatusCooldown || pkg.NextAction.AvailableOn == "") {
 		_, _ = fmt.Fprintf(w, "      %s\n", pkg.Reason)
 	}
 	if pkg.NextAction.Type == NextActionWait && pkg.NextAction.AvailableOn != "" {
@@ -101,12 +101,18 @@ func writePackageRow(w io.Writer, pkg Package) {
 	}
 }
 
-func policySuffix(doc Document, manifest string) string {
+func policySuffix(doc Document, manifest string, packages []Package) string {
+	if len(packages) == 0 {
+		return ""
+	}
+	ecosystem := string(packages[0].Ecosystem)
 	for _, policy := range doc.Policies {
-		switch {
-		case policy.Source == "COMPOSER_POLICY_COOLDOWN_PERIOD":
-		case strings.HasPrefix(policy.Source, manifest+":"):
-		default:
+		if policy.Ecosystem != ecosystem {
+			continue
+		}
+		if ecosystem == string(EcosystemComposer) &&
+			policy.Source != "COMPOSER_POLICY_COOLDOWN_PERIOD" &&
+			!strings.HasPrefix(policy.Source, manifest+":") {
 			continue
 		}
 		return fmt.Sprintf("  (cooldown %s, from %s)", policy.MinReleaseAge, policy.Source)
@@ -154,6 +160,11 @@ func allUpToDate(doc Document) bool {
 	for _, pkg := range doc.Packages {
 		if pkg.Status != StatusAvailable || pkg.Bump != BumpNone {
 			return false
+		}
+		for _, warning := range pkg.Warnings {
+			if warning.Code == "deprecated" {
+				return false
+			}
 		}
 	}
 	return true

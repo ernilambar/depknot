@@ -273,15 +273,22 @@ func scanFake(t *testing.T, eco *fakeEcosystem, opts Options) render.Document {
 }
 
 type fakeEcosystem struct {
+	name     string
+	warning  string
 	graph    ecosystem.Graph
 	releases map[string][]ecosystem.Release
 	policy   ecosystem.ReleaseAgePolicy
 }
 
-func (f *fakeEcosystem) Name() string { return "composer" }
+func (f *fakeEcosystem) Name() string {
+	if f.name == "" {
+		return "composer"
+	}
+	return f.name
+}
 
 func (f *fakeEcosystem) Detect(string) ([]ecosystem.Project, error) {
-	return []ecosystem.Project{{Dir: ".", ManifestPath: "composer.json", LockfilePath: "composer.lock"}}, nil
+	return []ecosystem.Project{{Dir: ".", ManifestPath: "composer.json", LockfilePath: "composer.lock", Warning: f.warning}}, nil
 }
 
 func (f *fakeEcosystem) Parse(ecosystem.Project) (ecosystem.Graph, error) {

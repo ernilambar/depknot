@@ -210,3 +210,43 @@ func response(status int, body string) *http.Response {
 		Request:    nil,
 	}
 }
+
+func TestGetWithAuthSkipsCacheAndSendsHeader(t *testing.T) {
+	transport := &headerTransport{inner: mustRecorded(t)}
+	cache, err := NewDirCache(t.TempDir(), time.Hour)
+	if err != nil {
+		t.Fatalf("NewDirCache: %v", err)
+	}
+	client := New(Options{Transport: transport, Cache: cache})
+	for range 2 {
+		if _, err := client.GetWithAuth(context.Background(), fixtureURL, "Bearer secret"); err != nil {
+			t.Fatalf("GetWithAuth: %v", err)
+		}
+	}
+	if got := transport.calls.Load(); got != 2 {
+		t.Errorf("authenticated transport calls = %d, want 2 (no cache)", got)
+	}
+	if got := transport.lastHeader.Load(); got != "Bearer secret" {
+		t.Errorf("Authorization = %q", got)
+	}
+	for range 2 {
+		if _, err := client.Get(context.Background(), fixtureURL); err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+	}
+	if got := transport.calls.Load(); got != 3 {
+		t.Errorf("unauthenticated transport calls = %d, want 3 (cached)", got)
+	}
+}
+
+type headerTransport struct {
+	inner      http.RoundTripper
+	calls      atomic.Int64
+	lastHeader atomic.Value
+}
+
+func (t *headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	t.calls.Add(1)
+	t.lastHeader.Store(req.Header.Get("Authorization"))
+	return t.inner.RoundTrip(req)
+}

@@ -38,7 +38,7 @@ func transitiveCooldown(ctx context.Context, eco ecosystem.Ecosystem, task scanT
 			continue
 		}
 		raw := cand.release.Requires[name]
-		required, err := constraint.ParseComposer(raw)
+		required, err := parseConstraint(task.ecosystem, raw)
 		if err != nil {
 			return nil, time.Time{}, "", true
 		}
@@ -67,7 +67,7 @@ func transitiveCooldown(ctx context.Context, eco ecosystem.Ecosystem, task scanT
 		var soonest candidate
 		allGated := true
 		for _, match := range matching {
-			if policyIgnored(task.policy, name, match.version) || match.release.PublishedAt.IsZero() {
+			if policyIgnored(task.policy, task.ecosystem, name, match.version) || match.release.PublishedAt.IsZero() {
 				allGated = false
 				break
 			}
@@ -113,7 +113,7 @@ func requiredVersionGated(ctx context.Context, eco ecosystem.Ecosystem, task sca
 		return false
 	}
 	for _, match := range matching {
-		if policyIgnored(task.policy, name, match.version) || match.release.PublishedAt.IsZero() {
+		if policyIgnored(task.policy, task.ecosystem, name, match.version) || match.release.PublishedAt.IsZero() {
 			return false
 		}
 		if !now.Before(match.release.PublishedAt.Add(task.policy.Duration)) {
@@ -151,7 +151,7 @@ func runtimeBlockers(task scanTask, cand candidate) runtimeResult {
 			continue
 		}
 		raw := cand.release.Requires[name]
-		required, err := constraint.ParseComposer(raw)
+		required, err := parseConstraint(task.ecosystem, raw)
 		if err != nil {
 			return runtimeResult{unknown: true}
 		}
@@ -257,11 +257,18 @@ func advisoryWarning(release ecosystem.Release, now time.Time, threshold time.Du
 	return &render.Warning{Code: "recent_release", Message: message}
 }
 
-func policyApplies(p ecosystem.ReleaseAgePolicy, name string, version constraint.Version) bool {
-	return p.Duration > 0 && !policyIgnored(p, name, version)
+func parseConstraint(ecosystemName, raw string) (constraint.Constraint, error) {
+	if ecosystemName == "composer" {
+		return constraint.ParseComposer(raw)
+	}
+	return constraint.ParseNPM(raw)
 }
 
-func policyIgnored(p ecosystem.ReleaseAgePolicy, name string, version constraint.Version) bool {
+func policyApplies(p ecosystem.ReleaseAgePolicy, ecosystemName, name string, version constraint.Version) bool {
+	return (p.Duration > 0 || !p.Cutoff.IsZero()) && !policyIgnored(p, ecosystemName, name, version)
+}
+
+func policyIgnored(p ecosystem.ReleaseAgePolicy, ecosystemName, name string, version constraint.Version) bool {
 	for _, rule := range p.Ignore {
 		if !wildcardMatch(rule.Pattern, name) {
 			continue
@@ -269,7 +276,7 @@ func policyIgnored(p ecosystem.ReleaseAgePolicy, name string, version constraint
 		if rule.Constraint == "" {
 			return true
 		}
-		parsed, err := constraint.ParseComposer(rule.Constraint)
+		parsed, err := parseConstraint(ecosystemName, rule.Constraint)
 		if err != nil {
 			continue
 		}
@@ -278,6 +285,53 @@ func policyIgnored(p ecosystem.ReleaseAgePolicy, name string, version constraint
 		}
 	}
 	return false
+}
+
+// releaseAgeCheck applies the project's release-age policy to one candidate.
+func releaseAgeCheck(task scanTask, cand candidate, now time.Time) ([]render.Warning, *evaluation) {
+	policy := task.policy
+	if policy.Duration <= 0 && policy.Cutoff.IsZero() {
+		return nil, nil
+	}
+	if policyIgnored(policy, task.ecosystem, task.dep.Name, cand.version) {
+		return nil, nil
+	}
+	if cand.release.PublishedAt.IsZero() {
+		if policy.Cutoff.IsZero() {
+			return []render.Warning{{
+				Code:    "release_time_unknown",
+				Message: "No publication time is available; the cooldown policy cannot gate this version.",
+			}}, nil
+		}
+		return nil, nil
+	}
+	if !policy.Cutoff.IsZero() && cand.release.PublishedAt.After(policy.Cutoff) {
+		message := fmt.Sprintf("Published after the policy cutoff %s.", policy.Cutoff.Format(dateLayout))
+		if policy.Block {
+			return nil, &evaluation{
+				status:  render.StatusCooldown,
+				reason:  render.ReasonReleaseAgePolicy,
+				message: message,
+			}
+		}
+		return []render.Warning{{Code: "cooldown_not_blocking", Message: message}}, nil
+	}
+	if policy.Duration > 0 {
+		until := cand.release.PublishedAt.Add(policy.Duration)
+		if now.Before(until) {
+			message := cooldownMessage(cand.release, policy, until, now)
+			if policy.Block {
+				return nil, &evaluation{
+					status:  render.StatusCooldown,
+					reason:  render.ReasonReleaseAgePolicy,
+					message: message,
+					until:   until,
+				}
+			}
+			return []render.Warning{{Code: "cooldown_not_blocking", Message: message}}, nil
+		}
+	}
+	return nil, nil
 }
 
 // wildcardMatch supports Composer's "*" and "?" package name wildcards.

@@ -31,12 +31,13 @@ type Scanner struct {
 }
 
 type scanTask struct {
-	project ecosystem.Project
-	graph   ecosystem.Graph
-	policy  ecosystem.ReleaseAgePolicy
-	dep     ecosystem.DirectDependency
-	locked  ecosystem.Locked
-	byName  map[string]ecosystem.Locked
+	project   ecosystem.Project
+	ecosystem string
+	graph     ecosystem.Graph
+	policy    ecosystem.ReleaseAgePolicy
+	dep       ecosystem.DirectDependency
+	locked    ecosystem.Locked
+	byName    map[string]ecosystem.Locked
 }
 
 type scanResult struct {
@@ -67,9 +68,6 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 	projectCount := 0
 	var results []scanResult
 	for _, eco := range s.Ecosystems {
-		if eco.Name() != "composer" {
-			return doc, fmt.Errorf("unsupported ecosystem %q", eco.Name())
-		}
 		projects, detectErr := eco.Detect(dir)
 		if detectErr != nil {
 			return doc, detectErr
@@ -84,6 +82,12 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 			if policyErr != nil {
 				return doc, policyErr
 			}
+			if project.Warning != "" {
+				doc.Notes = append(doc.Notes, render.Note{Code: "manager_selection", Message: project.Warning})
+			}
+			for _, warning := range graph.Warnings {
+				doc.Notes = append(doc.Notes, render.Note{Code: "scan_warning", Message: warning})
+			}
 			for _, note := range projectPolicy.Notes {
 				doc.Notes = append(doc.Notes, render.Note{Code: note.Code, Message: note.Message})
 			}
@@ -95,22 +99,26 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 				if excludes == nil {
 					excludes = []string{}
 				}
+				minAge := formatReleaseAge(projectPolicy.Duration)
+				if projectPolicy.Duration == 0 && !projectPolicy.Cutoff.IsZero() {
+					minAge = "before " + projectPolicy.Cutoff.Format("2006-01-02")
+				}
 				doc.Policies = append(doc.Policies, render.Policy{
-					Ecosystem:     string(render.EcosystemComposer),
+					Ecosystem:     renderEcosystem(eco.Name()),
 					Manager:       eco.Name(),
-					MinReleaseAge: formatReleaseAge(projectPolicy.Duration),
+					MinReleaseAge: minAge,
 					Source:        projectPolicy.Source,
 					Excludes:      excludes,
 				})
 			}
-			tasks, notes := buildTasks(project, graph, projectPolicy, opts)
+			tasks, notes := buildTasks(eco.Name(), project, graph, projectPolicy, opts)
 			doc.Notes = append(doc.Notes, notes...)
 			projectResults := make([]scanResult, len(tasks))
 			group, groupCtx := errgroup.WithContext(ctx)
 			group.SetLimit(8)
 			for i := range tasks {
 				group.Go(func() error {
-					projectResults[i] = analyzeComposer(groupCtx, eco, tasks[i], current, advisoryAge)
+					projectResults[i] = analyzeTask(groupCtx, eco, tasks[i], current, advisoryAge)
 					return nil
 				})
 			}
@@ -121,7 +129,7 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 		}
 	}
 	if projectCount == 0 {
-		return doc, fmt.Errorf("no composer.json found in %s", dir)
+		return doc, fmt.Errorf("no supported manifest and lockfile found in %s", dir)
 	}
 	for _, result := range results {
 		doc.Packages = append(doc.Packages, result.pkg)
@@ -138,7 +146,7 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 	return doc, nil
 }
 
-func buildTasks(project ecosystem.Project, graph ecosystem.Graph, projectPolicy ecosystem.ReleaseAgePolicy, opts Options) ([]scanTask, []render.Note) {
+func buildTasks(ecosystemName string, project ecosystem.Project, graph ecosystem.Graph, projectPolicy ecosystem.ReleaseAgePolicy, opts Options) ([]scanTask, []render.Note) {
 	byName := make(map[string]ecosystem.Locked, len(graph.Packages))
 	for _, pkg := range graph.Packages {
 		byName[pkg.Name] = pkg
@@ -152,41 +160,70 @@ func buildTasks(project ecosystem.Project, graph ecosystem.Graph, projectPolicy 
 		if !opts.IncludeDev && dep.Type == ecosystem.DependencyDev {
 			continue
 		}
-		locked := byName[dep.Name]
-		parsed, err := constraint.ParseComposer(dep.Constraint)
-		if err == nil && parsed.IsBranch() {
-			code := "dev_branch"
-			message := fmt.Sprintf("Pinned to %s (untagged branch).", dep.Constraint)
-			if commit := parsed.BranchCommit(); commit != "" {
-				code = "commit_pin"
-				message = fmt.Sprintf("Pinned to %s#%s (untagged commit).", parsed.BranchName(), commit)
+		locked, ok := byName[dep.Name]
+		if !ok && dep.RegistryName != "" {
+			locked = byName[dep.RegistryName]
+		}
+		switch ecosystemName {
+		case "composer":
+			parsed, err := constraint.ParseComposer(dep.Constraint)
+			if err == nil && parsed.IsBranch() {
+				code := "dev_branch"
+				message := fmt.Sprintf("Pinned to %s (untagged branch).", dep.Constraint)
+				if commit := parsed.BranchCommit(); commit != "" {
+					code = "commit_pin"
+					message = fmt.Sprintf("Pinned to %s#%s (untagged commit).", parsed.BranchName(), commit)
+				}
+				notes = append(notes, render.Note{Code: code, Package: dep.Name, Message: message})
+				continue
 			}
-			notes = append(notes, render.Note{Code: code, Package: dep.Name, Message: message})
-			continue
+			if isBranchVersion(locked.Version) {
+				notes = append(notes, render.Note{
+					Code:    "dev_branch",
+					Package: dep.Name,
+					Message: fmt.Sprintf("Installed from branch %s; update analysis skipped.", locked.Version),
+				})
+				continue
+			}
+			if hasWildcard(dep.Constraint) {
+				notes = append(notes, render.Note{
+					Code:    "wildcard_constraint",
+					Package: dep.Name,
+					Message: fmt.Sprintf("Constraint %q contains a wildcard.", dep.Constraint),
+				})
+			}
+			if locked.PackageType == "composer-plugin" {
+				notes = append(notes, render.Note{
+					Code:    "composer_plugin",
+					Package: dep.Name,
+					Message: "Composer plugin; review plugin compatibility before updating.",
+				})
+			}
+		default:
+			if hasWildcard(dep.Constraint) {
+				notes = append(notes, render.Note{
+					Code:    "wildcard_constraint",
+					Package: dep.Name,
+					Message: fmt.Sprintf("Constraint %q contains a wildcard.", dep.Constraint),
+				})
+			}
+			if dep.RegistryName != "" && dep.RegistryName != dep.Name {
+				notes = append(notes, render.Note{
+					Code:    "alias",
+					Package: dep.Name,
+					Message: fmt.Sprintf("Aliased to %s; versions are checked for that package.", dep.RegistryName),
+				})
+			}
 		}
-		if isBranchVersion(locked.Version) {
-			notes = append(notes, render.Note{
-				Code:    "dev_branch",
-				Package: dep.Name,
-				Message: fmt.Sprintf("Installed from branch %s; update analysis skipped.", locked.Version),
-			})
-			continue
-		}
-		if hasWildcard(dep.Constraint) {
-			notes = append(notes, render.Note{
-				Code:    "wildcard_constraint",
-				Package: dep.Name,
-				Message: fmt.Sprintf("Constraint %q contains a wildcard.", dep.Constraint),
-			})
-		}
-		if locked.PackageType == "composer-plugin" {
-			notes = append(notes, render.Note{
-				Code:    "composer_plugin",
-				Package: dep.Name,
-				Message: "Composer plugin; review plugin compatibility before updating.",
-			})
-		}
-		tasks = append(tasks, scanTask{project: project, graph: graph, policy: projectPolicy, dep: dep, locked: locked, byName: byName})
+		tasks = append(tasks, scanTask{
+			project:   project,
+			ecosystem: ecosystemName,
+			graph:     graph,
+			policy:    projectPolicy,
+			dep:       dep,
+			locked:    locked,
+			byName:    byName,
+		})
 	}
 	return tasks, notes
 }

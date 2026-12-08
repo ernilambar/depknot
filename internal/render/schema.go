@@ -64,6 +64,7 @@ const (
 	ReasonReleaseAgePolicy           ReasonCode = "release_age_policy"
 	ReasonReleaseAgePolicyTransitive ReasonCode = "release_age_policy_transitive"
 	ReasonAbandoned                  ReasonCode = "abandoned"
+	ReasonPeerConflict               ReasonCode = "peer_conflict"
 	ReasonRegistryAuthFailed         ReasonCode = "registry_auth_failed"
 	ReasonRegistryUnreachable        ReasonCode = "registry_unreachable"
 	ReasonUnparsableConstraint       ReasonCode = "unparsable_constraint"

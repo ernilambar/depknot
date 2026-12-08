@@ -97,7 +97,7 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 		pkg.Target = &target
 	}
 
-	if !policyApplies(task.policy, task.dep.Name, latest.version) {
+	if !policyApplies(task.policy, task.ecosystem, task.dep.Name, latest.version) {
 		if warning := advisoryWarning(latest.release, now, advisoryAge); warning != nil {
 			pkg.Warnings = append(pkg.Warnings, *warning)
 		}
@@ -130,14 +130,7 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 }
 
 func unknownResult(task scanTask, reason render.ReasonCode, message string) scanResult {
-	pkg := render.NewPackage()
-	pkg.Name = task.dep.Name
-	pkg.Ecosystem = render.EcosystemComposer
-	pkg.Manifest = "composer.json"
-	pkg.DependencyType = render.DependencyType(task.dep.Type)
-	pkg.Installed = task.locked.Version
-	pkg.Latest = task.locked.Version
-	pkg.Bump = render.BumpNone
+	pkg := basePackage(task, taskEcosystem(task))
 	pkg.Status = render.StatusUnknown
 	pkg.ReasonCode = reason
 	pkg.Reason = message
@@ -238,28 +231,11 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 		}
 	}
 
-	if task.policy.Duration > 0 && !policyIgnored(task.policy, task.dep.Name, cand.version) {
-		if cand.release.PublishedAt.IsZero() {
-			warnings = append(warnings, render.Warning{
-				Code:    "release_time_unknown",
-				Message: "No publication time is available; the cooldown policy cannot gate this version.",
-			})
-		} else {
-			until := cand.release.PublishedAt.Add(task.policy.Duration)
-			if now.Before(until) {
-				message := cooldownMessage(cand.release, task.policy, until, now)
-				if task.policy.Block {
-					return evaluation{
-						status:   render.StatusCooldown,
-						reason:   render.ReasonReleaseAgePolicy,
-						message:  message,
-						warnings: warnings,
-						until:    until,
-					}
-				}
-				warnings = append(warnings, render.Warning{Code: "cooldown_not_blocking", Message: message})
-			}
-		}
+	ageWarnings, blocked := releaseAgeCheck(task, cand, now)
+	warnings = append(warnings, ageWarnings...)
+	if blocked != nil {
+		blocked.warnings = append(blocked.warnings, warnings...)
+		return *blocked
 	}
 
 	if task.policy.Abandoned && cand.release.Abandoned {

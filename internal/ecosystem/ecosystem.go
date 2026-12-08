@@ -25,19 +25,24 @@ type Project struct {
 	LockfilePath  string
 	Manager       string
 	WorkspaceRoot string
+	// Warning reports a recoverable detection problem, such as a manager
+	// declared in package.json that disagrees with the lockfile present.
+	Warning string
 }
 
 // Locked is one package entry from a lockfile.
 type Locked struct {
-	Name        string
-	Version     string
-	Type        DependencyType
-	PackageType string
-	Direct      bool
-	Requires    map[string]string
-	Conflicts   map[string]string
-	Replaces    map[string]string
-	Provides    map[string]string
+	Name         string
+	Version      string
+	Type         DependencyType
+	PackageType  string
+	Direct       bool
+	Requires     map[string]string
+	Conflicts    map[string]string
+	Replaces     map[string]string
+	Provides     map[string]string
+	Peers        map[string]string
+	PeerOptional map[string]bool
 }
 
 // DirectDependency is a package required by the root manifest.
@@ -45,6 +50,12 @@ type DirectDependency struct {
 	Name       string
 	Constraint string
 	Type       DependencyType
+	// Manifest is the declaring manifest relative to the project root. An
+	// empty value means the project's own manifest.
+	Manifest string
+	// RegistryName is the package name to query when the manifest uses an
+	// alias (npm:other-package@1.2.3). It defaults to Name.
+	RegistryName string
 }
 
 // Platform is a resolved PHP or extension version.
@@ -66,6 +77,14 @@ type Graph struct {
 	// PlatformKnown reports whether the local runtime was inspected, so a
 	// missing extension really is missing rather than unknown.
 	PlatformKnown bool
+	// Manager names the node package manager for npm-family projects.
+	Manager string
+	// EngineStrict makes an engines mismatch block instead of warn.
+	EngineStrict bool
+	// PeerBlocking makes a peer conflict block instead of warn.
+	PeerBlocking bool
+	// Warnings collects project-level problems found while parsing.
+	Warnings []string
 }
 
 // PublishTimeSource identifies where a release's publication time came from.
@@ -90,6 +109,11 @@ type Release struct {
 	Type              string
 	Abandoned         bool
 	Replacement       string
+	Peers             map[string]string
+	PeerOptional      map[string]bool
+	Engines           map[string]string
+	// Deprecated carries the registry deprecation message, if any.
+	Deprecated string
 }
 
 // IgnoreRule exempts a package name pattern and optional constraint.
@@ -107,7 +131,9 @@ type PolicyNote struct {
 
 // ReleaseAgePolicy is a normalized release-age gate.
 type ReleaseAgePolicy struct {
-	Duration  time.Duration
+	Duration time.Duration
+	// Cutoff withholds every release published after it (npm before=).
+	Cutoff    time.Time
 	Block     bool
 	Enforced  bool
 	Source    string

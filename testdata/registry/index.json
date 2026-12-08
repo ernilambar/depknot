@@ -23,6 +23,10 @@
     "https://repo.packagist.org/p2/vendor/pkg.json": {
       "file": "vendor-pkg.json",
       "status": 200
+    },
+    "https://registry.npmjs.org/vendor-pkg": {
+      "file": "npm-vendor-pkg.json",
+      "status": 200
     }
   }
 }

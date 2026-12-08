@@ -7,7 +7,17 @@ package constraint
 // alternative that has no lower bound, such as "*" or "<9", has no meaningful
 // minimum and reports false.
 func ComposerLowerBound(raw string) (Version, bool) {
-	parsed, err := parse(raw, modeComposer)
+	return lowerBound(raw, modeComposer)
+}
+
+// NPMLowerBound returns the lowest version an npm semver range allows. It is
+// used only to approximate a runtime version when no local binary is available.
+func NPMLowerBound(raw string) (Version, bool) {
+	return lowerBound(raw, modeNPM)
+}
+
+func lowerBound(raw string, mode parseMode) (Version, bool) {
+	parsed, err := parse(raw, mode)
 	if err != nil || parsed.IsBranch() || len(parsed.groups) == 0 {
 		return Version{}, false
 	}

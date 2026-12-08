@@ -74,6 +74,13 @@ func New(opts Options) *Client {
 // Get returns the body of rawURL. Concurrent requests for the same URL share
 // one network call.
 func (c *Client) Get(ctx context.Context, rawURL string) ([]byte, error) {
+	return c.GetWithAuth(ctx, rawURL, "")
+}
+
+// GetWithAuth returns the body of rawURL, sending authorization when it is not
+// empty. Authenticated responses are never cached, so one project's private
+// metadata cannot leak into another project's cache.
+func (c *Client) GetWithAuth(ctx context.Context, rawURL, authorization string) ([]byte, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("invalid URL %q: %w", rawURL, err)
@@ -84,22 +91,27 @@ func (c *Client) Get(ctx context.Context, rawURL string) ([]byte, error) {
 	if u.Host == "" {
 		return nil, fmt.Errorf("URL %q has no host", rawURL)
 	}
-	if c.cache != nil {
+	cacheable := authorization == ""
+	if cacheable && c.cache != nil {
 		if data, ok := c.cache.Get(rawURL); ok {
 			return data, nil
 		}
 	}
-	v, err, _ := c.group.Do(rawURL, func() (any, error) {
-		if c.cache != nil {
+	key := rawURL
+	if !cacheable {
+		key = rawURL + "\x00" + authorization
+	}
+	v, err, _ := c.group.Do(key, func() (any, error) {
+		if cacheable && c.cache != nil {
 			if data, ok := c.cache.Get(rawURL); ok {
 				return data, nil
 			}
 		}
-		data, fetchErr := c.fetch(ctx, u)
+		data, fetchErr := c.fetch(ctx, u, authorization)
 		if fetchErr != nil {
 			return nil, fetchErr
 		}
-		if c.cache != nil {
+		if cacheable && c.cache != nil {
 			_ = c.cache.Put(rawURL, data)
 		}
 		return data, nil
@@ -126,7 +138,7 @@ func (c *Client) GetJSON(ctx context.Context, rawURL string, dst any) error {
 	return nil
 }
 
-func (c *Client) fetch(ctx context.Context, u *url.URL) ([]byte, error) {
+func (c *Client) fetch(ctx context.Context, u *url.URL, authorization string) ([]byte, error) {
 	if err := c.limiter(u.Host).Wait(ctx); err != nil {
 		return nil, err
 	}
@@ -136,6 +148,9 @@ func (c *Client) fetch(ctx context.Context, u *url.URL) ([]byte, error) {
 	}
 	if c.userAgent != "" {
 		req.Header.Set("User-Agent", c.userAgent)
+	}
+	if authorization != "" {
+		req.Header.Set("Authorization", authorization)
 	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.http.Do(req)
