@@ -54,7 +54,7 @@ func (c *Composer) Name() string { return "composer" }
 func (c *Composer) Detect(dir string) ([]ecosystem.Project, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
-		return nil, fmt.Errorf("stat %s: %w", dir, err)
+		return nil, err
 	}
 	manifestPath := dir
 	if info.IsDir() {
@@ -67,7 +67,7 @@ func (c *Composer) Detect(dir string) ([]ecosystem.Project, error) {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("stat %s: %w", manifestPath, err)
+		return nil, err
 	}
 	projectDir := filepath.Dir(manifestPath)
 	return []ecosystem.Project{{

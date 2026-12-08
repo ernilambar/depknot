@@ -32,6 +32,8 @@ depknot [path]     # scan another directory
 | `--no-dev` | Skip development dependencies |
 | `--warn-newer-than <age>` | Warn about releases newer than this (default `7d`; also `168h`, `2w`) |
 | `-v`, `--verbose` | Show every package, warning, and note |
+| `-V`, `--version` | Print the version |
+| `-h`, `--help` | Show help |
 
 ## Verdicts
 

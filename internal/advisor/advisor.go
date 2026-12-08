@@ -60,7 +60,7 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 	doc := render.NewDocument(current)
 	info, err := os.Stat(dir)
 	if err != nil {
-		return doc, fmt.Errorf("stat %s: %w", dir, err)
+		return doc, err
 	}
 	if !info.IsDir() {
 		dir = filepath.Dir(dir)

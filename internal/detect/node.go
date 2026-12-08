@@ -25,7 +25,7 @@ type NodeProject struct {
 func Node(dir string) (NodeProject, bool, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
-		return NodeProject{}, false, fmt.Errorf("stat %s: %w", dir, err)
+		return NodeProject{}, false, err
 	}
 	if !info.IsDir() {
 		if filepath.Base(dir) != "package.json" {
@@ -38,7 +38,7 @@ func Node(dir string) (NodeProject, bool, error) {
 		if os.IsNotExist(err) {
 			return NodeProject{}, false, nil
 		}
-		return NodeProject{}, false, fmt.Errorf("stat %s: %w", manifestPath, err)
+		return NodeProject{}, false, err
 	}
 	declaredName, declaredVersion, err := readPackageManager(manifestPath)
 	if err != nil {

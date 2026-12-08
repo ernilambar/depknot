@@ -38,3 +38,13 @@ func TestParseWarnAge(t *testing.T) {
 		}
 	}
 }
+
+func TestShortFlags(t *testing.T) {
+	cmd := newRootCommand()
+	for short, long := range map[string]string{"V": "version", "h": "help", "v": "verbose"} {
+		flag := cmd.Flags().ShorthandLookup(short)
+		if flag == nil || flag.Name != long {
+			t.Errorf("-%s = %v, want --%s", short, flag, long)
+		}
+	}
+}

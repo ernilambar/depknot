@@ -72,6 +72,9 @@ func newRootCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&opts.noDev, "no-dev", false, "skip development dependencies")
 	cmd.Flags().BoolVarP(&opts.verbose, "verbose", "v", false, "show every package, warning, and note")
 	cmd.Flags().StringVar(&opts.warnNewerThan, "warn-newer-than", "7d", "warn when a release is newer than this age")
+	// Cobra uses these instead of its defaults; -v is taken by --verbose.
+	cmd.Flags().BoolP("version", "V", false, "print the version")
+	cmd.Flags().BoolP("help", "h", false, "show this help")
 	cmd.SetVersionTemplate(brand.Name + " {{.Version}}\n")
 	return cmd
 }
