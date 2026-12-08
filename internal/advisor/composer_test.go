@@ -319,3 +319,59 @@ func TestSharedConflictMessageGroupsHolders(t *testing.T) {
 		t.Errorf("sharedConflictMessage =\n%q\nwant\n%q", got, want)
 	}
 }
+
+func TestSharedBlockersUseBranchAlias(t *testing.T) {
+	cand := candidate{release: ecosystem.Release{
+		Version:  "v5.6.1",
+		Requires: map[string]string{"phpcompatibility/php-compatibility": "^10.0"},
+	}}
+	for _, tc := range []struct {
+		name        string
+		alias       string
+		wantProblem string
+	}{
+		{name: "aliased branch satisfies requirement", alias: "10.x-dev"},
+		{name: "older alias is a conflict", alias: "9.x-dev"},
+		{
+			name:        "branch without alias stays unknown",
+			wantProblem: "phpcompatibility/php-compatibility is locked to branch dev-develop with no alias; cannot check ^10.0.",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dependency := ecosystem.Locked{Name: "phpcompatibility/php-compatibility", Version: "dev-develop", BranchAlias: tc.alias}
+			task := scanTask{
+				ecosystem: "composer",
+				graph:     ecosystem.Graph{Packages: []ecosystem.Locked{dependency}},
+				dep:       ecosystem.DirectDependency{Name: "wp-cli/wp-cli-tests"},
+				byName:    map[string]ecosystem.Locked{dependency.Name: dependency},
+			}
+			blockers, problem := sharedBlockers(context.Background(), nil, task, cand, time.Now())
+			if problem != tc.wantProblem {
+				t.Fatalf("problem = %q, want %q", problem, tc.wantProblem)
+			}
+			wantBlocked := tc.alias == "9.x-dev"
+			if got := len(blockers) > 0; got != wantBlocked {
+				t.Errorf("blocked = %v, want %v (blockers %+v)", got, wantBlocked, blockers)
+			}
+		})
+	}
+}
+
+func TestLockedVersionFallsBackToAlias(t *testing.T) {
+	for _, tc := range []struct {
+		locked ecosystem.Locked
+		want   string
+		ok     bool
+	}{
+		{ecosystem.Locked{Version: "1.2.3"}, "1.2.3", true},
+		{ecosystem.Locked{Version: "dev-main", BranchAlias: "2.x-dev"}, "2.x-dev", true},
+		{ecosystem.Locked{Version: "dev-main", BranchAlias: "2.1.0"}, "2.1.0", true},
+		{ecosystem.Locked{Version: "3.x-dev"}, "3.x-dev", true},
+		{ecosystem.Locked{Version: "dev-main"}, "", false},
+	} {
+		got, ok := lockedVersion(tc.locked)
+		if ok != tc.ok || (ok && got.String() != tc.want) {
+			t.Errorf("lockedVersion(%+v) = %q, %v; want %q, %v", tc.locked, got.String(), ok, tc.want, tc.ok)
+		}
+	}
+}

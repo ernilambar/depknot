@@ -130,3 +130,31 @@ func TestParseStability(t *testing.T) {
 		t.Error("ParseStability(\"gamma\") succeeded, want error")
 	}
 }
+
+func TestParseBranchAlias(t *testing.T) {
+	caret10, err := ParseComposer("^10.0")
+	if err != nil {
+		t.Fatalf("ParseComposer: %v", err)
+	}
+	caret11, err := ParseComposer("^11.0")
+	if err != nil {
+		t.Fatalf("ParseComposer: %v", err)
+	}
+	for _, raw := range []string{"10.x-dev", "10.0.x-dev", "v10.2.x-dev", "10.3.1.x-dev"} {
+		v, err := ParseBranchAlias(raw)
+		if err != nil {
+			t.Fatalf("ParseBranchAlias(%q): %v", raw, err)
+		}
+		if !caret10.Matches(v) {
+			t.Errorf("^10.0 does not match %s", raw)
+		}
+		if caret11.Matches(v) {
+			t.Errorf("^11.0 matches %s", raw)
+		}
+	}
+	for _, raw := range []string{"dev-develop", "x-dev", "10.x", "10.x.1-dev", "1.2.3.4.x-dev", ""} {
+		if _, err := ParseBranchAlias(raw); err == nil {
+			t.Errorf("ParseBranchAlias(%q) succeeded, want error", raw)
+		}
+	}
+}

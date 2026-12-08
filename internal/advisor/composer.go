@@ -173,9 +173,9 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 			message: fmt.Sprintf("%s is outside the current constraint %q.", cand.release.Version, task.dep.Constraint),
 		}
 	}
-	blockers, unknown := directBlockers(task, cand)
-	if unknown {
-		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: "a locked package has an unparsable constraint"}
+	blockers, problem := directBlockers(task, cand)
+	if problem != "" {
+		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: problem}
 	}
 	if len(blockers) > 0 {
 		return evaluation{
@@ -185,9 +185,9 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 			blockers: blockers,
 		}
 	}
-	blockers, unknown = sharedBlockers(ctx, eco, task, cand, now)
-	if unknown {
-		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: "a locked package has an unparsable constraint"}
+	blockers, problem = sharedBlockers(ctx, eco, task, cand, now)
+	if problem != "" {
+		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: problem}
 	}
 	if len(blockers) > 0 {
 		return evaluation{
@@ -199,9 +199,9 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 	}
 
 	var warnings []render.Warning
-	coolBlockers, coolUntil, coolMessage, unknown := transitiveCooldown(ctx, eco, task, cand, now)
-	if unknown {
-		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: "a locked package has an unparsable constraint"}
+	coolBlockers, coolUntil, coolMessage, problem := transitiveCooldown(ctx, eco, task, cand, now)
+	if problem != "" {
+		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: problem}
 	}
 	if len(coolBlockers) > 0 {
 		if task.policy.Block {
@@ -259,7 +259,9 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 	}
 }
 
-func directBlockers(task scanTask, cand candidate) ([]render.Blocker, bool) {
+// directBlockers lists locked packages whose requirements or conflicts rule
+// out the candidate. A non-empty problem means the check could not be made.
+func directBlockers(task scanTask, cand candidate) ([]render.Blocker, string) {
 	var blockers []render.Blocker
 	packages := append([]ecosystem.Locked(nil), task.graph.Packages...)
 	sort.Slice(packages, func(i, j int) bool { return packages[i].Name < packages[j].Name })
@@ -270,7 +272,7 @@ func directBlockers(task scanTask, cand candidate) ([]render.Blocker, bool) {
 		if raw, ok := locked.Requires[task.dep.Name]; ok {
 			required, err := constraint.ParseComposer(raw)
 			if err != nil {
-				return nil, true
+				return nil, unparsableMessage(locked.Name+" "+locked.Version, "requires", task.dep.Name, raw)
 			}
 			if !lockedProviderSatisfies(task.graph, task.dep.Name, required) && !required.Matches(cand.version) {
 				blockers = append(blockers, render.Blocker{
@@ -284,7 +286,7 @@ func directBlockers(task scanTask, cand candidate) ([]render.Blocker, bool) {
 		if raw, ok := locked.Conflicts[task.dep.Name]; ok {
 			conflict, err := constraint.ParseComposer(raw)
 			if err != nil {
-				return nil, true
+				return nil, unparsableMessage(locked.Name+" "+locked.Version, "conflicts with", task.dep.Name, raw)
 			}
 			if conflict.Matches(cand.version) {
 				blockers = append(blockers, render.Blocker{
@@ -298,13 +300,13 @@ func directBlockers(task scanTask, cand candidate) ([]render.Blocker, bool) {
 		if raw, ok := cand.release.Conflicts[locked.Name]; ok {
 			conflict, err := constraint.ParseComposer(raw)
 			if err != nil {
-				return nil, true
+				return nil, unparsableMessage(cand.release.Version, "conflicts with", locked.Name, raw)
 			}
-			lockedVersion, err := constraint.ParseVersion(locked.Version)
-			if err != nil {
-				return nil, true
+			version, ok := lockedVersion(locked)
+			if !ok {
+				return nil, lockedVersionProblem(locked, raw)
 			}
-			if conflict.Matches(lockedVersion) {
+			if conflict.Matches(version) {
 				blockers = append(blockers, render.Blocker{
 					Type:       render.BlockerDirect,
 					Package:    locked.Name,
@@ -315,10 +317,13 @@ func directBlockers(task scanTask, cand candidate) ([]render.Blocker, bool) {
 			}
 		}
 	}
-	return blockers, false
+	return blockers, ""
 }
 
-func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, cand candidate, now time.Time) ([]render.Blocker, bool) {
+// sharedBlockers lists dependencies the candidate needs at versions the
+// locked graph cannot provide. A non-empty problem means the check could not
+// be made.
+func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, cand candidate, now time.Time) ([]render.Blocker, string) {
 	var blockers []render.Blocker
 	names := make([]string, 0, len(cand.release.Requires))
 	for name := range cand.release.Requires {
@@ -332,7 +337,7 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 		raw := cand.release.Requires[name]
 		required, err := constraint.ParseComposer(raw)
 		if err != nil {
-			return nil, true
+			return nil, unparsableMessage(cand.release.Version, "requires", name, raw)
 		}
 		if candidateProvides(cand.release, name, required) {
 			continue
@@ -341,11 +346,11 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 		if !ok {
 			continue
 		}
-		lockedVersion, err := constraint.ParseVersion(lockedDependency.Version)
-		if err != nil {
-			return nil, true
+		version, ok := lockedVersion(lockedDependency)
+		if !ok {
+			return nil, lockedVersionProblem(lockedDependency, raw)
 		}
-		if required.Matches(lockedVersion) {
+		if required.Matches(version) {
 			continue
 		}
 
@@ -387,7 +392,7 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 		for _, other := range otherConstraints {
 			otherRequired, parseErr := constraint.ParseComposer(other.raw)
 			if parseErr != nil {
-				return nil, true
+				return nil, unparsableMessage(other.locked.Name+" "+other.locked.Version, "requires", name, other.raw)
 			}
 			if candidateProvides(cand.release, name, otherRequired) {
 				continue
@@ -417,7 +422,40 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 			})
 		}
 	}
-	return blockers, false
+	return blockers, ""
+}
+
+// lockedVersion returns the version a locked package is compared at. A branch
+// install falls back to its alias, which is how Composer resolves it.
+func lockedVersion(locked ecosystem.Locked) (constraint.Version, bool) {
+	if version, err := constraint.ParseVersion(locked.Version); err == nil {
+		return version, true
+	}
+	for _, raw := range []string{locked.BranchAlias, locked.Version} {
+		if raw == "" {
+			continue
+		}
+		if version, err := constraint.ParseVersion(raw); err == nil {
+			return version, true
+		}
+		if version, err := constraint.ParseBranchAlias(raw); err == nil {
+			return version, true
+		}
+	}
+	return constraint.Version{}, false
+}
+
+// lockedVersionProblem explains why a locked package cannot be checked
+// against a requirement.
+func lockedVersionProblem(locked ecosystem.Locked, raw string) string {
+	if strings.HasPrefix(locked.Version, "dev-") {
+		return fmt.Sprintf("%s is locked to branch %s with no alias; cannot check %s.", locked.Name, locked.Version, raw)
+	}
+	return fmt.Sprintf("%s is locked to %q, which is not a comparable version; cannot check %s.", locked.Name, locked.Version, raw)
+}
+
+func unparsableMessage(owner, relation, name, raw string) string {
+	return fmt.Sprintf("%s %s %s %q, which cannot be parsed.", owner, relation, name, raw)
 }
 
 func versionsAllowBoth(releases []ecosystem.Release, a, b constraint.Constraint) bool {

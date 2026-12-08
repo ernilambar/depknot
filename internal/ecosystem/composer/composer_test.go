@@ -3,6 +3,8 @@ package composer
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/ernilambar/depknot/internal/ecosystem"
@@ -128,6 +130,47 @@ func TestExpandPackagesHonorsUnset(t *testing.T) {
 	for _, pkg := range packages[1:] {
 		if len(pkg.Require) != 0 || len(pkg.Conflict) != 0 {
 			t.Errorf("%s kept unset links: require=%v conflict=%v", pkg.Version, pkg.Require, pkg.Conflict)
+		}
+	}
+}
+
+func TestParseReadsBranchAliases(t *testing.T) {
+	dir := t.TempDir()
+	manifest := `{"require": {"vendor/app": "^1.0"}}`
+	lock := `{
+  "packages": [
+    {"name": "vendor/app", "version": "1.0.0"},
+    {"name": "vendor/extra-alias", "version": "dev-develop", "extra": {"branch-alias": {"dev-develop": "10.x-dev"}}},
+    {"name": "vendor/inline-alias", "version": "dev-main", "extra": {"branch-alias": {"dev-main": "1.x-dev"}}},
+    {"name": "vendor/bad-extra", "version": "dev-main", "extra": {"branch-alias": "oops"}},
+    {"name": "vendor/no-alias", "version": "dev-feature"}
+  ],
+  "packages-dev": [],
+  "aliases": [{"package": "vendor/inline-alias", "version": "dev-main", "alias": "2.3.x-dev", "alias_normalized": "2.3.9999999.9999999-dev"}]
+}`
+	for name, body := range map[string]string{"composer.json": manifest, "composer.lock": lock} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := New(nil)
+	projects, err := c.Detect(dir)
+	if err != nil || len(projects) != 1 {
+		t.Fatalf("Detect = %v, %v", projects, err)
+	}
+	graph, err := c.Parse(projects[0])
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	for name, want := range map[string]string{
+		"vendor/app":          "",
+		"vendor/extra-alias":  "10.x-dev",
+		"vendor/inline-alias": "2.3.x-dev",
+		"vendor/bad-extra":    "",
+		"vendor/no-alias":     "",
+	} {
+		if got := findLocked(graph, name).BranchAlias; got != want {
+			t.Errorf("%s branch alias = %q, want %q", name, got, want)
 		}
 	}
 }

@@ -19,10 +19,11 @@ type runtimeResult struct {
 }
 
 // transitiveCooldown reports whether a candidate needs a dependency version
-// that the release-age policy still withholds.
-func transitiveCooldown(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, cand candidate, now time.Time) ([]render.Blocker, time.Time, string, bool) {
+// that the release-age policy still withholds. A non-empty problem means the
+// check could not be made.
+func transitiveCooldown(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, cand candidate, now time.Time) ([]render.Blocker, time.Time, string, string) {
 	if task.policy.Duration <= 0 {
-		return nil, time.Time{}, "", false
+		return nil, time.Time{}, "", ""
 	}
 	names := make([]string, 0, len(cand.release.Requires))
 	for name := range cand.release.Requires {
@@ -40,7 +41,7 @@ func transitiveCooldown(ctx context.Context, eco ecosystem.Ecosystem, task scanT
 		raw := cand.release.Requires[name]
 		required, err := parseConstraint(task.ecosystem, raw)
 		if err != nil {
-			return nil, time.Time{}, "", true
+			return nil, time.Time{}, "", unparsableMessage(cand.release.Version, "requires", name, raw)
 		}
 		if candidateProvides(cand.release, name, required) {
 			continue
@@ -49,11 +50,11 @@ func transitiveCooldown(ctx context.Context, eco ecosystem.Ecosystem, task scanT
 		if !ok {
 			continue
 		}
-		lockedVersion, err := constraint.ParseVersion(locked.Version)
-		if err != nil {
-			return nil, time.Time{}, "", true
+		version, ok := lockedVersion(locked)
+		if !ok {
+			return nil, time.Time{}, "", lockedVersionProblem(locked, raw)
 		}
-		if required.Matches(lockedVersion) {
+		if required.Matches(version) {
 			continue
 		}
 		releases, fetchErr := eco.Versions(ctx, name)
@@ -95,9 +96,9 @@ func transitiveCooldown(ctx context.Context, eco ecosystem.Ecosystem, task scanT
 			cand.release.Version, name, raw, name, soonest.release.Version, until.Format(dateLayout)))
 	}
 	if len(blockers) == 0 {
-		return nil, time.Time{}, "", false
+		return nil, time.Time{}, "", ""
 	}
-	return blockers, until, strings.Join(parts, "; ") + ".", false
+	return blockers, until, strings.Join(parts, "; ") + ".", ""
 }
 
 func requiredVersionGated(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, name string, required constraint.Constraint, now time.Time) bool {

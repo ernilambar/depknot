@@ -62,6 +62,44 @@ func parseVersion(raw string) (Version, error) {
 	return Version{segments: segments, pre: pre, original: original}, nil
 }
 
+// branchAliasSegment is the value Composer substitutes for an "x" segment
+// when it normalizes a numeric branch such as 10.x-dev.
+const branchAliasSegment = 9999999
+
+// ParseBranchAlias parses a numeric Composer branch such as 10.x-dev or
+// 2.1.x-dev. Like Composer, it fills the "x" segment and every missing one up
+// to four with 9999999, so 10.x-dev sorts above every 10.* release and below
+// 11.0.0. The dev stability is dropped: the result is only for range checks.
+func ParseBranchAlias(raw string) (Version, error) {
+	s := strings.TrimSpace(raw)
+	body, ok := strings.CutSuffix(trimVersionPrefix(s), "-dev")
+	if !ok || body == "" {
+		return Version{}, fmt.Errorf("invalid branch alias %q: want a form such as 1.x-dev", raw)
+	}
+	parts := strings.Split(body, ".")
+	if len(parts) > 4 {
+		return Version{}, fmt.Errorf("invalid branch alias %q: too many segments", raw)
+	}
+	segments := make([]uint64, 0, 4)
+	for i, part := range parts {
+		if part == "x" || part == "X" || part == "*" {
+			if i != len(parts)-1 || i == 0 {
+				return Version{}, fmt.Errorf("invalid branch alias %q: wildcard must be the last segment", raw)
+			}
+			break
+		}
+		n, err := strconv.ParseUint(part, 10, 64)
+		if err != nil {
+			return Version{}, fmt.Errorf("invalid branch alias %q: invalid segment %q", raw, part)
+		}
+		segments = append(segments, n)
+	}
+	for len(segments) < 4 {
+		segments = append(segments, branchAliasSegment)
+	}
+	return Version{segments: segments, original: s}, nil
+}
+
 func trimVersionPrefix(s string) string {
 	if len(s) > 1 && (s[0] == 'v' || s[0] == 'V') && isDigit(s[1]) {
 		return s[1:]

@@ -116,6 +116,7 @@ func (c *Composer) Parse(p ecosystem.Project) (ecosystem.Graph, error) {
 			locked[pkg.Name] = ecosystem.Locked{
 				Name:        pkg.Name,
 				Version:     pkg.Version,
+				BranchAlias: branchAlias(pkg, lock.Aliases),
 				Type:        group.kind,
 				PackageType: pkg.Type,
 				Requires:    pkg.Require,
@@ -274,11 +275,38 @@ type lockPackage struct {
 	Conflict map[string]string `json:"conflict"`
 	Replace  map[string]string `json:"replace"`
 	Provide  map[string]string `json:"provide"`
+	Extra    json.RawMessage   `json:"extra"`
 }
 
 type lockFile struct {
 	Packages    []lockPackage `json:"packages"`
 	PackagesDev []lockPackage `json:"packages-dev"`
+	Aliases     []lockAlias   `json:"aliases"`
+}
+
+// lockAlias is an inline root alias such as "dev-main as 1.2.x-dev".
+type lockAlias struct {
+	Package string `json:"package"`
+	Version string `json:"version"`
+	Alias   string `json:"alias"`
+}
+
+// branchAlias returns the alias Composer resolves a branch install as. An
+// inline root alias wins over the package's extra.branch-alias. Malformed
+// extra data is ignored rather than failing the whole lock.
+func branchAlias(pkg lockPackage, aliases []lockAlias) string {
+	for _, alias := range aliases {
+		if alias.Package == pkg.Name && alias.Version == pkg.Version {
+			return alias.Alias
+		}
+	}
+	var extra struct {
+		BranchAlias map[string]string `json:"branch-alias"`
+	}
+	if len(pkg.Extra) == 0 || json.Unmarshal(pkg.Extra, &extra) != nil {
+		return ""
+	}
+	return extra.BranchAlias[pkg.Version]
 }
 
 func readLock(path string) (lockFile, error) {

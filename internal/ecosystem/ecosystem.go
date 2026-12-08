@@ -32,8 +32,11 @@ type Project struct {
 
 // Locked is one package entry from a lockfile.
 type Locked struct {
-	Name         string
-	Version      string
+	Name    string
+	Version string
+	// BranchAlias is the numeric version Composer resolves a branch install
+	// as, such as 10.x-dev for dev-develop. Empty when the lock declares none.
+	BranchAlias  string
 	Type         DependencyType
 	PackageType  string
 	Direct       bool

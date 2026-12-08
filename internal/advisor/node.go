@@ -232,9 +232,9 @@ func evaluateNodeCandidate(ctx context.Context, eco ecosystem.Ecosystem, task sc
 		warnings = append(warnings, render.Warning{Code: "peer_conflict", Message: message})
 	}
 
-	coolBlockers, coolUntil, coolMessage, unknown := transitiveCooldown(ctx, eco, task, cand, now)
-	if unknown {
-		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: "a dependency has an unparsable constraint"}
+	coolBlockers, coolUntil, coolMessage, problem := transitiveCooldown(ctx, eco, task, cand, now)
+	if problem != "" {
+		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: problem}
 	}
 	if len(coolBlockers) > 0 {
 		if task.policy.Block {
