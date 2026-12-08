@@ -2,7 +2,7 @@
 
 ## Overview
 
-Command-line advisor that reads Composer, npm, and pnpm lockfiles plus registry metadata and reports which dependency updates are installable, cooling down, constrained, or blocked. Go 1.26, Cobra CLI, golangci-lint v2, GitHub Actions.
+Command-line advisor that reads Composer, npm, pnpm, and Bun lockfiles plus registry metadata and reports which dependency updates are installable, cooling down, constrained, or blocked. Go 1.26, Cobra CLI, golangci-lint v2, GitHub Actions.
 
 ## Setup
 

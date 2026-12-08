@@ -1,7 +1,8 @@
 # depknot
 
 Shows which dependency updates you can install now, and what blocks the rest.
-Reads `composer.lock`, `package-lock.json`, and `pnpm-lock.yaml`. Read-only.
+Reads `composer.lock`, `package-lock.json`, `pnpm-lock.yaml`, and `bun.lock`.
+Read-only.
 
 ## Install
 
@@ -44,6 +45,9 @@ Up-to-date rows and repeated notes are condensed; `--verbose` shows all.
 
 "Available" means the package manager can install it, not that your code is
 compatible. Run your tests after updating.
+
+Legacy binary `bun.lockb` files are not read. Migrate one with
+`bun install --save-text-lockfile --frozen-lockfile --lockfile-only`.
 
 Docs: [verdicts and reason codes](docs/verdicts.md).
 

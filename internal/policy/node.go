@@ -2,12 +2,14 @@ package policy
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/ernilambar/depknot/internal/constraint"
 	"github.com/ernilambar/depknot/internal/npmrc"
 )
 
@@ -28,6 +30,17 @@ type PnpmSettings struct {
 	Excludes          []string
 	StrictPeers       bool
 	EngineStrict      bool
+}
+
+// BunSettings is the release-age configuration read from bunfig.toml.
+type BunSettings struct {
+	MinimumReleaseAge       string
+	MinimumReleaseAgeSet    bool
+	MinimumReleaseAgeSource string
+	Excludes                []string
+	ExcludesSet             bool
+	ExcludesSource          string
+	Err                     string
 }
 
 // ParseNpm reads npm's min-release-age and before settings from .npmrc.
@@ -129,6 +142,124 @@ func ParsePnpm(settings PnpmSettings, cfg npmrc.Config, managerVersion string) N
 	return result
 }
 
+// ParseBun reads install.minimumReleaseAge and
+// install.minimumReleaseAgeExcludes from bunfig.toml. Bun accepts seconds or a
+// value with a unit, and only exempts package names or exact versions.
+func ParseBun(settings BunSettings) NodeReleaseAge {
+	var result NodeReleaseAge
+	if settings.Err != "" {
+		result.Err = settings.Err
+		return result
+	}
+	if settings.MinimumReleaseAgeSet {
+		duration, err := parseBunAge(settings.MinimumReleaseAge)
+		if err != nil {
+			result.Err = fmt.Sprintf("minimumReleaseAge %q: %v", settings.MinimumReleaseAge, err)
+			return result
+		}
+		result.Duration = duration
+		result.Source = fmt.Sprintf("%s: minimumReleaseAge %s", displaySource(settings.MinimumReleaseAgeSource), settings.MinimumReleaseAge)
+	}
+	if settings.ExcludesSet {
+		ignore, notes, err := parseBunIgnores(settings.Excludes, settings.ExcludesSource)
+		if err != nil {
+			result.Err = fmt.Sprintf("minimumReleaseAgeExcludes: %v", err)
+			return result
+		}
+		result.Ignore = ignore
+		result.Notes = append(result.Notes, notes...)
+	}
+	return result
+}
+
+func parseBunAge(raw string) (time.Duration, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return 0, fmt.Errorf("want seconds or a value such as 3d")
+	}
+	index := 0
+	for index < len(value) && (value[index] == '.' || (value[index] >= '0' && value[index] <= '9')) {
+		index++
+	}
+	if index == 0 {
+		return 0, fmt.Errorf("want a non-negative number")
+	}
+	number, err := strconv.ParseFloat(value[:index], 64)
+	if err != nil || number < 0 {
+		return 0, fmt.Errorf("want a non-negative number")
+	}
+	unitText := strings.ToLower(strings.TrimSpace(value[index:]))
+	unit := time.Second
+	if unitText != "" {
+		switch unitText {
+		case "s", "sec", "secs", "second", "seconds":
+		case "m", "min", "mins", "minute", "minutes":
+			unit = time.Minute
+		case "h", "hr", "hrs", "hour", "hours":
+			unit = time.Hour
+		case "d", "day", "days":
+			unit = 24 * time.Hour
+		case "w", "week", "weeks":
+			unit = 7 * 24 * time.Hour
+		default:
+			return 0, fmt.Errorf("unknown unit %q", unitText)
+		}
+	}
+	if number > float64(math.MaxInt64)/float64(unit) {
+		return 0, fmt.Errorf("duration is too large")
+	}
+	return time.Duration(number * float64(unit)), nil
+}
+
+func parseBunIgnores(entries []string, source string) ([]IgnoreRule, []Note, error) {
+	rules := make([]IgnoreRule, 0, len(entries))
+	var notes []Note
+	for _, entry := range entries {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		rule := IgnoreRule{Pattern: entry}
+		if i := strings.LastIndex(entry, "@"); i > 0 {
+			if i == len(entry)-1 {
+				notes = append(notes, bunIgnoreNote(source, entry, "empty version"))
+				continue
+			}
+			rule.Pattern = entry[:i]
+			rule.Constraint = entry[i+1:]
+		}
+		if rule.Pattern == "" {
+			return nil, nil, fmt.Errorf("empty package name")
+		}
+		if rule.Constraint != "" && !exactVersionList(rule.Constraint) {
+			notes = append(notes, bunIgnoreNote(source, entry, "only exact versions are supported"))
+			continue
+		}
+		rules = append(rules, rule)
+	}
+	return rules, notes, nil
+}
+
+func bunIgnoreNote(source, entry, reason string) Note {
+	prefix := ""
+	if source = displaySource(source); source != "" {
+		prefix = source + ": "
+	}
+	return Note{
+		Code:    "invalid_release_age_exclude",
+		Message: fmt.Sprintf("%sminimumReleaseAgeExcludes ignores %q: %s.", prefix, entry, reason),
+	}
+}
+
+func exactVersionList(raw string) bool {
+	for _, part := range strings.Split(raw, "||") {
+		if _, err := constraint.ParseVersion(strings.TrimSpace(part)); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
 func hasNpmrc(cfg npmrc.Config, key string) bool {
 	_, _, ok := cfg.Get(key)
 	return ok
@@ -198,8 +329,9 @@ func displaySource(path string) string {
 			return "~" + strings.TrimPrefix(path, home)
 		}
 	}
-	if filepath.Base(path) == ".npmrc" {
-		return ".npmrc"
+	switch filepath.Base(path) {
+	case ".npmrc", ".bunfig.toml", "bunfig.toml":
+		return filepath.Base(path)
 	}
 	return path
 }

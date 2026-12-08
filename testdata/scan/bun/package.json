@@ -1,0 +1,7 @@
+{
+  "name": "fixture-bun",
+  "version": "1.0.0",
+  "dependencies": {
+    "vendor-pkg": "^1.0.0"
+  }
+}

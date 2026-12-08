@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// NodeProject is a discovered npm or pnpm project.
+// NodeProject is a discovered npm-family project.
 type NodeProject struct {
 	Dir          string
 	ManifestPath string
@@ -20,8 +20,8 @@ type NodeProject struct {
 	Warning      string
 }
 
-// Node finds an npm or pnpm project at dir. It returns false when no supported
-// lockfile is present.
+// Node finds an npm, pnpm, or Bun project at dir. It returns false when no
+// supported lockfile is present.
 func Node(dir string) (NodeProject, bool, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
@@ -47,51 +47,104 @@ func Node(dir string) (NodeProject, bool, error) {
 
 	npmLock := filepath.Join(dir, "package-lock.json")
 	pnpmLock := filepath.Join(dir, "pnpm-lock.yaml")
+	bunLock := filepath.Join(dir, "bun.lock")
+	bunLockb := filepath.Join(dir, "bun.lockb")
 	hasNPM := fileExists(npmLock)
 	hasPNPM := fileExists(pnpmLock)
-	if !hasNPM && !hasPNPM {
+	hasBun := fileExists(bunLock)
+	hasBunLegacy := fileExists(bunLockb)
+	if !hasNPM && !hasPNPM && !hasBun && !hasBunLegacy {
 		return NodeProject{}, false, nil
 	}
 
 	project := NodeProject{Dir: dir, ManifestPath: manifestPath, Version: declaredVersion}
 	pick := func(manager string) NodeProject {
 		project.Manager = manager
-		if manager == "pnpm" {
+		switch manager {
+		case "pnpm":
 			project.LockfilePath = pnpmLock
-		} else {
+		case "bun":
+			if hasBun {
+				project.LockfilePath = bunLock
+			} else {
+				project.LockfilePath = bunLockb
+			}
+		default:
 			project.LockfilePath = npmLock
 		}
 		return project
 	}
+	warn := func(message string) {
+		if project.Warning == "" {
+			project.Warning = message
+			return
+		}
+		project.Warning += " " + message
+	}
+	fallback := func(reason string) NodeProject {
+		if reason != "" {
+			warn(reason)
+		}
+		switch {
+		case hasPNPM:
+			if hasNPM || hasBun || hasBunLegacy {
+				warn("Multiple lockfiles are present; using pnpm-lock.yaml.")
+			}
+			return pick("pnpm")
+		case hasBun:
+			if hasNPM || hasBunLegacy {
+				warn("Multiple lockfiles are present; using bun.lock.")
+			}
+			return pick("bun")
+		case hasNPM:
+			if hasBunLegacy {
+				warn("bun.lockb is a legacy binary lockfile; scanning package-lock.json instead. Migrate with `bun install --save-text-lockfile --frozen-lockfile --lockfile-only`.")
+			}
+			return pick("npm")
+		case hasBunLegacy:
+			warn("bun.lockb is a legacy binary lockfile; migrate with `bun install --save-text-lockfile --frozen-lockfile --lockfile-only`.")
+			return pick("bun")
+		default:
+			return pick("npm")
+		}
+	}
+
 	switch declaredName {
 	case "pnpm":
 		if !hasPNPM {
-			project.Warning = "packageManager declares pnpm but pnpm-lock.yaml is missing; scanning package-lock.json instead."
-			return pick("npm"), true, nil
+			return fallback("packageManager declares pnpm but pnpm-lock.yaml is missing; scanning another lockfile instead."), true, nil
 		}
-		if hasNPM {
-			project.Warning = "Both pnpm-lock.yaml and package-lock.json are present; using pnpm-lock.yaml from packageManager."
+		if hasNPM || hasBun || hasBunLegacy {
+			warn("Multiple lockfiles are present; using pnpm-lock.yaml from packageManager.")
 		}
 		return pick("pnpm"), true, nil
 	case "npm":
 		if !hasNPM {
-			project.Warning = "packageManager declares npm but package-lock.json is missing; scanning pnpm-lock.yaml instead."
-			return pick("pnpm"), true, nil
+			return fallback("packageManager declares npm but package-lock.json is missing; scanning another lockfile instead."), true, nil
 		}
-		if hasPNPM {
-			project.Warning = "Both package-lock.json and pnpm-lock.yaml are present; using package-lock.json from packageManager."
+		if hasPNPM || hasBun || hasBunLegacy {
+			warn("Multiple lockfiles are present; using package-lock.json from packageManager.")
 		}
 		return pick("npm"), true, nil
-	case "yarn", "bun":
-		project.Warning = fmt.Sprintf("packageManager declares %s, which is not supported; scanning the lockfile present.", declaredName)
-	}
-	if hasPNPM {
-		if hasNPM {
-			project.Warning = "Both package-lock.json and pnpm-lock.yaml are present; using pnpm-lock.yaml."
+	case "bun":
+		if hasBun {
+			if hasNPM || hasPNPM || hasBunLegacy {
+				warn("Multiple lockfiles are present; using bun.lock from packageManager.")
+			}
+			return pick("bun"), true, nil
 		}
-		return pick("pnpm"), true, nil
+		if hasBunLegacy {
+			warn("bun.lockb is a legacy binary lockfile; migrate with `bun install --save-text-lockfile --frozen-lockfile --lockfile-only`.")
+			return pick("bun"), true, nil
+		}
+		return fallback("packageManager declares bun but bun.lock is missing; scanning another lockfile instead."), true, nil
+	case "yarn":
+		return fallback("packageManager declares yarn, which is not supported; scanning the lockfile present."), true, nil
+	case "":
+		return fallback(""), true, nil
+	default:
+		return fallback(fmt.Sprintf("packageManager declares %s, which is not supported; scanning the lockfile present.", declaredName)), true, nil
 	}
-	return pick("npm"), true, nil
 }
 
 func readPackageManager(path string) (string, string, error) {

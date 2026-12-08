@@ -58,6 +58,7 @@ summary line and a package table, then exit 0:
 ```sh
 /tmp/depknot testdata/scan/npm
 /tmp/depknot testdata/scan/pnpm
+/tmp/depknot testdata/scan/bun
 /tmp/depknot testdata/scan/composer
 ```
 

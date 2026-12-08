@@ -136,3 +136,69 @@ func TestParsePnpmNpmrcMinutes(t *testing.T) {
 		t.Errorf("source = %q", got.Source)
 	}
 }
+
+func TestParseBunMinimumReleaseAge(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  time.Duration
+	}{
+		{"259200", 72 * time.Hour},
+		{"90m", 90 * time.Minute},
+		{"12 hours", 12 * time.Hour},
+		{"3d", 72 * time.Hour},
+		{"2 weeks", 14 * 24 * time.Hour},
+	} {
+		got := ParseBun(BunSettings{
+			MinimumReleaseAge:       tc.value,
+			MinimumReleaseAgeSet:    true,
+			MinimumReleaseAgeSource: "bunfig.toml",
+		})
+		if got.Err != "" {
+			t.Errorf("%q: Err = %q", tc.value, got.Err)
+			continue
+		}
+		if got.Duration != tc.want {
+			t.Errorf("%q: duration = %s, want %s", tc.value, got.Duration, tc.want)
+		}
+		if got.Source != "bunfig.toml: minimumReleaseAge "+tc.value {
+			t.Errorf("%q: source = %q", tc.value, got.Source)
+		}
+	}
+}
+
+func TestParseBunRejectsInvalidAge(t *testing.T) {
+	for _, value := range []string{"soon", "-1", "3 fortnights", "1e3"} {
+		got := ParseBun(BunSettings{MinimumReleaseAge: value, MinimumReleaseAgeSet: true})
+		if got.Err == "" {
+			t.Errorf("%q: Err = empty", value)
+		}
+	}
+}
+
+func TestParseBunExcludes(t *testing.T) {
+	got := ParseBun(BunSettings{
+		Excludes:       []string{"left-pad", "typescript@5.4.5", "esbuild@0.21.4 || 0.21.5", "vite@^5", "broken@"},
+		ExcludesSet:    true,
+		ExcludesSource: "bunfig.toml",
+	})
+	if got.Err != "" {
+		t.Fatalf("Err = %q", got.Err)
+	}
+	if len(got.Ignore) != 3 {
+		t.Fatalf("ignore = %+v", got.Ignore)
+	}
+	if got.Ignore[1].Pattern != "typescript" || got.Ignore[1].Constraint != "5.4.5" {
+		t.Errorf("exact rule = %+v", got.Ignore[1])
+	}
+	if got.Ignore[2].Pattern != "esbuild" || got.Ignore[2].Constraint != "0.21.4 || 0.21.5" {
+		t.Errorf("alternative rule = %+v", got.Ignore[2])
+	}
+	if len(got.Notes) != 2 {
+		t.Fatalf("notes = %+v", got.Notes)
+	}
+	for _, note := range got.Notes {
+		if note.Code != "invalid_release_age_exclude" {
+			t.Errorf("note = %+v", note)
+		}
+	}
+}

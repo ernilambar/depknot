@@ -1,0 +1,11 @@
+depknot · bun.lock · 1 direct dep
+1 updatable
+
+package.json
+  ✅ vendor-pkg  1.0.0 → 1.1.0  minor
+
+Notes
+  - Local Node.js version was not inspected; engines requirements were not checked.
+
+Suggested
+  bun update vendor-pkg

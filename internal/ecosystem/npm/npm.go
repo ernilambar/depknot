@@ -111,7 +111,7 @@ func (n *NPM) Parse(p ecosystem.Project) (ecosystem.Graph, error) {
 	direct := make(map[string]ecosystem.DirectDependency)
 	for _, group := range groups {
 		for name, raw := range group.deps {
-			registryName, effective, ok := directConstraint(name, raw)
+			registryName, effective, ok := DirectConstraint(name, raw)
 			if !ok {
 				graph.Warnings = append(graph.Warnings, fmt.Sprintf("Skipped %s: %q is not a registry dependency.", name, raw))
 				continue

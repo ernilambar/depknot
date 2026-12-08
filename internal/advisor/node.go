@@ -17,7 +17,7 @@ func analyzeTask(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, no
 	switch task.ecosystem {
 	case "composer":
 		return analyzeComposer(ctx, eco, task, now, warnNewerThan)
-	case "npm", "pnpm":
+	case "npm", "pnpm", "bun":
 		return analyzeNode(ctx, eco, task, now, warnNewerThan)
 	default:
 		return unknownResult(task, render.ReasonRegistryUnreachable, fmt.Sprintf("unsupported ecosystem %q", task.ecosystem))

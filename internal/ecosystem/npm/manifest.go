@@ -140,16 +140,16 @@ func globToRegexp(pattern string) *regexp.Regexp {
 	return regexp.MustCompile(b.String())
 }
 
-// directConstraint returns the effective registry name and range for a
-// manifest dependency. Local and git protocols report false.
-func directConstraint(name, raw string) (registryName, effective string, ok bool) {
+// DirectConstraint returns the effective registry name and range for a
+// manifest dependency. Local, git, and catalog protocols report false.
+func DirectConstraint(name, raw string) (registryName, effective string, ok bool) {
 	raw = strings.TrimSpace(raw)
 	lower := strings.ToLower(raw)
 	if strings.HasPrefix(lower, "workspace:") || strings.HasPrefix(lower, "link:") ||
 		strings.HasPrefix(lower, "file:") || strings.HasPrefix(lower, "portal:") ||
-		strings.HasPrefix(lower, "git+") || strings.HasPrefix(lower, "git:") ||
-		strings.HasPrefix(lower, "github:") || strings.HasPrefix(lower, "http://") ||
-		strings.HasPrefix(lower, "https://") {
+		strings.HasPrefix(lower, "catalog:") || strings.HasPrefix(lower, "git+") ||
+		strings.HasPrefix(lower, "git:") || strings.HasPrefix(lower, "github:") ||
+		strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
 		return "", "", false
 	}
 	if rest, found := strings.CutPrefix(raw, "npm:"); found {

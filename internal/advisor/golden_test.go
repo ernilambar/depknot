@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ernilambar/depknot/internal/ecosystem"
+	"github.com/ernilambar/depknot/internal/ecosystem/bun"
 	"github.com/ernilambar/depknot/internal/ecosystem/composer"
 	"github.com/ernilambar/depknot/internal/ecosystem/npm"
 	"github.com/ernilambar/depknot/internal/ecosystem/pnpm"
@@ -33,11 +34,11 @@ func TestScanGolden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRecordedTransport: %v", err)
 	}
-	for _, name := range []string{"composer", "npm", "pnpm"} {
+	for _, name := range []string{"composer", "npm", "pnpm", "bun"} {
 		t.Run(name, func(t *testing.T) {
 			client := registry.New(registry.Options{Transport: transport})
 			scanner := Scanner{
-				Ecosystems: []ecosystem.Ecosystem{composer.New(client), npm.New(client), pnpm.New(client)},
+				Ecosystems: []ecosystem.Ecosystem{composer.New(client), npm.New(client), pnpm.New(client), bun.New(client)},
 				Now:        func() time.Time { return time.Date(2026, 12, 8, 5, 30, 0, 0, time.UTC) },
 			}
 			doc, err := scanner.Scan(context.Background(), filepath.Join("../../testdata/scan", name), Options{
