@@ -19,6 +19,10 @@
     "https://repo.packagist.org/p2/squizlabs/php_codesniffer~dev.json": {
       "file": "php-codesniffer-dev.json",
       "status": 200
+    },
+    "https://repo.packagist.org/p2/vendor/pkg.json": {
+      "file": "vendor-pkg.json",
+      "status": 200
     }
   }
 }

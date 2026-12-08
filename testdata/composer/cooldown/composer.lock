@@ -1,0 +1,13 @@
+{
+    "packages": [
+        {
+            "name": "vendor/pkg",
+            "version": "1.0.0",
+            "type": "library",
+            "require": {
+                "php": ">=7.2"
+            }
+        }
+    ],
+    "packages-dev": []
+}

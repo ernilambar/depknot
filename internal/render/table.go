@@ -37,7 +37,7 @@ func WriteTable(w io.Writer, doc Document, all bool) error {
 	}
 	for _, manifest := range manifests {
 		packages := groups[manifest]
-		_, _ = fmt.Fprintf(&b, "\n%s\n", manifest)
+		_, _ = fmt.Fprintf(&b, "\n%s%s\n", manifest, policySuffix(doc, manifest))
 		tw := tabwriter.NewWriter(&b, 0, 4, 2, ' ', 0)
 		limit := len(packages)
 		if !all && limit > 20 {
@@ -57,6 +57,10 @@ func WriteTable(w io.Writer, doc Document, all bool) error {
 	if len(doc.Notes) > 0 {
 		b.WriteString("\nNotes\n")
 		for _, note := range doc.Notes {
+			if note.Package == "" {
+				_, _ = fmt.Fprintf(&b, "  - %s\n", note.Message)
+				continue
+			}
 			_, _ = fmt.Fprintf(&b, "  - %s: %s\n", note.Package, note.Message)
 		}
 	}
@@ -84,14 +88,30 @@ func writePackageRow(w io.Writer, pkg Package) {
 	for _, warning := range pkg.Warnings {
 		_, _ = fmt.Fprintf(w, "      ⚠ %s\n", warning.Message)
 	}
-	if pkg.Status != StatusAvailable {
+	if pkg.Status != StatusAvailable && pkg.Status != StatusCooldown {
 		_, _ = fmt.Fprintf(w, "      %s\n", pkg.Reason)
+	}
+	if pkg.NextAction.Type == NextActionWait && pkg.NextAction.AvailableOn != "" {
+		_, _ = fmt.Fprintf(w, "      available on %s\n", pkg.NextAction.AvailableOn)
 	}
 	if pkg.Target != nil && *pkg.Target != pkg.Latest {
 		_, _ = fmt.Fprintf(w, "      highest installable: %s\n", *pkg.Target)
 	} else if pkg.Status == StatusBlocked && pkg.Target == nil {
 		_, _ = fmt.Fprintf(w, "      highest installable: %s\n", pkg.Installed)
 	}
+}
+
+func policySuffix(doc Document, manifest string) string {
+	for _, policy := range doc.Policies {
+		switch {
+		case policy.Source == "COMPOSER_POLICY_COOLDOWN_PERIOD":
+		case strings.HasPrefix(policy.Source, manifest+":"):
+		default:
+			continue
+		}
+		return fmt.Sprintf("  (cooldown %s, from %s)", policy.MinReleaseAge, policy.Source)
+	}
+	return ""
 }
 
 func statusSymbol(status Status) string {

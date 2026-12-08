@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/ernilambar/depknot/internal/constraint"
 	"github.com/ernilambar/depknot/internal/ecosystem"
 	"github.com/ernilambar/depknot/internal/registry"
 	"github.com/ernilambar/depknot/internal/render"
 )
+
+const dateLayout = "2006-01-02"
 
 type candidate struct {
 	release ecosystem.Release
@@ -22,9 +25,11 @@ type evaluation struct {
 	reason   render.ReasonCode
 	message  string
 	blockers []render.Blocker
+	warnings []render.Warning
+	until    time.Time
 }
 
-func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask) scanResult {
+func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, advisoryAge time.Duration) scanResult {
 	pkg := render.NewPackage()
 	pkg.Name = task.dep.Name
 	pkg.Ecosystem = render.EcosystemComposer
@@ -34,6 +39,9 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 	pkg.Latest = task.locked.Version
 	pkg.Bump = render.BumpNone
 
+	if task.policy.Err != "" {
+		return unknownResult(task, render.ReasonReleaseAgePolicy, task.policy.Err)
+	}
 	root, err := constraint.ParseComposer(task.dep.Constraint)
 	if err != nil {
 		return unknownResult(task, render.ReasonUnparsableConstraint, err.Error())
@@ -62,18 +70,23 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 	latest := candidates[0]
 	pkg.Latest = latest.release.Version
 	pkg.Bump = ClassifyBump(installed, latest.version)
-	newest := evaluateComposerCandidate(ctx, eco, task, root, latest)
+	newest := evaluateComposerCandidate(ctx, eco, task, root, latest, now)
 	pkg.Status = newest.status
 	pkg.ReasonCode = newest.reason
 	pkg.Reason = newest.message
-	pkg.Blockers = newest.blockers
+	if newest.blockers != nil {
+		pkg.Blockers = newest.blockers
+	}
+	if newest.warnings != nil {
+		pkg.Warnings = newest.warnings
+	}
 
 	target := ""
 	if newest.status == render.StatusAvailable {
 		target = latest.release.Version
 	} else if newest.status != render.StatusUnknown {
 		for _, older := range candidates[1:] {
-			result := evaluateComposerCandidate(ctx, eco, task, root, older)
+			result := evaluateComposerCandidate(ctx, eco, task, root, older, now)
 			if result.status == render.StatusAvailable {
 				target = older.release.Version
 				break
@@ -83,6 +96,13 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 	if target != "" {
 		pkg.Target = &target
 	}
+
+	if !policyApplies(task.policy, task.dep.Name, latest.version) {
+		if warning := advisoryWarning(latest.release, now, advisoryAge); warning != nil {
+			pkg.Warnings = append(pkg.Warnings, *warning)
+		}
+	}
+
 	switch pkg.Status {
 	case render.StatusAvailable:
 		if target != "" {
@@ -98,6 +118,12 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 			pkg.NextAction = render.NextAction{Type: render.NextActionCommand, Command: "composer update " + pkg.Name}
 		} else {
 			pkg.NextAction = render.NextAction{Type: render.NextActionNone, Note: pkg.Reason}
+		}
+	case render.StatusCooldown:
+		pkg.NextAction = render.NextAction{
+			Type:        render.NextActionWait,
+			AvailableOn: newest.until.Format(dateLayout),
+			Note:        cooldownNote(target, pkg.Installed),
 		}
 	}
 	return scanResult{pkg: pkg, notes: notes}
@@ -146,7 +172,7 @@ func selectComposerCandidates(releases []ecosystem.Release, installed constraint
 	return candidates
 }
 
-func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, root constraint.Constraint, cand candidate) evaluation {
+func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, root constraint.Constraint, cand candidate, now time.Time) evaluation {
 	if !root.Matches(cand.version) {
 		return evaluation{
 			status:  render.StatusNeedsConstraintChange,
@@ -166,7 +192,7 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 			blockers: blockers,
 		}
 	}
-	blockers, unknown = sharedBlockers(ctx, eco, task, cand)
+	blockers, unknown = sharedBlockers(ctx, eco, task, cand, now)
 	if unknown {
 		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: "a locked package has an unparsable constraint"}
 	}
@@ -178,10 +204,82 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 			blockers: blockers,
 		}
 	}
+
+	var warnings []render.Warning
+	coolBlockers, coolUntil, coolMessage, unknown := transitiveCooldown(ctx, eco, task, cand, now)
+	if unknown {
+		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: "a locked package has an unparsable constraint"}
+	}
+	if len(coolBlockers) > 0 {
+		if task.policy.Block {
+			return evaluation{
+				status:   render.StatusCooldown,
+				reason:   render.ReasonReleaseAgePolicyTransitive,
+				message:  coolMessage,
+				blockers: coolBlockers,
+				until:    coolUntil,
+			}
+		}
+		warnings = append(warnings, render.Warning{Code: "cooldown_not_blocking", Message: coolMessage})
+	}
+
+	runtime := runtimeBlockers(task, cand)
+	if runtime.unknown {
+		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: "a platform requirement has an unparsable constraint"}
+	}
+	warnings = append(warnings, runtime.warnings...)
+	if len(runtime.blockers) > 0 {
+		return evaluation{
+			status:   render.StatusBlocked,
+			reason:   render.ReasonRuntimePHP,
+			message:  runtimeMessage(cand, runtime.blockers, task),
+			blockers: runtime.blockers,
+			warnings: warnings,
+		}
+	}
+
+	if task.policy.Duration > 0 && !policyIgnored(task.policy, task.dep.Name, cand.version) {
+		if cand.release.PublishedAt.IsZero() {
+			warnings = append(warnings, render.Warning{
+				Code:    "release_time_unknown",
+				Message: "No publication time is available; the cooldown policy cannot gate this version.",
+			})
+		} else {
+			until := cand.release.PublishedAt.Add(task.policy.Duration)
+			if now.Before(until) {
+				message := cooldownMessage(cand.release, task.policy, until, now)
+				if task.policy.Block {
+					return evaluation{
+						status:   render.StatusCooldown,
+						reason:   render.ReasonReleaseAgePolicy,
+						message:  message,
+						warnings: warnings,
+						until:    until,
+					}
+				}
+				warnings = append(warnings, render.Warning{Code: "cooldown_not_blocking", Message: message})
+			}
+		}
+	}
+
+	if task.policy.Abandoned && cand.release.Abandoned {
+		message := "Composer policy blocks abandoned packages."
+		if cand.release.Replacement != "" {
+			message = fmt.Sprintf("Composer policy blocks abandoned packages; use %s instead.", cand.release.Replacement)
+		}
+		return evaluation{
+			status:   render.StatusBlocked,
+			reason:   render.ReasonAbandoned,
+			message:  message,
+			warnings: warnings,
+		}
+	}
+
 	return evaluation{
-		status:  render.StatusAvailable,
-		reason:  render.ReasonFitsConstraint,
-		message: "Fits the current constraint and locked graph.",
+		status:   render.StatusAvailable,
+		reason:   render.ReasonFitsConstraint,
+		message:  "Fits the current constraint and locked graph.",
+		warnings: warnings,
 	}
 }
 
@@ -244,7 +342,7 @@ func directBlockers(task scanTask, cand candidate) ([]render.Blocker, bool) {
 	return blockers, false
 }
 
-func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, cand candidate) ([]render.Blocker, bool) {
+func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, cand candidate, now time.Time) ([]render.Blocker, bool) {
 	var blockers []render.Blocker
 	names := make([]string, 0, len(cand.release.Requires))
 	for name := range cand.release.Requires {
@@ -291,6 +389,11 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 			}
 		}
 		if len(otherConstraints) == 0 {
+			// A newer dependency version that only the cooldown withholds is
+			// reported by transitiveCooldown, not as a conflict.
+			if requiredVersionGated(ctx, eco, task, name, required, now) {
+				continue
+			}
 			blockers = append(blockers, render.Blocker{
 				Type:       render.BlockerSharedDependency,
 				Package:    name,

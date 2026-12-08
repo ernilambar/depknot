@@ -275,6 +275,7 @@ func scanFake(t *testing.T, eco *fakeEcosystem, opts Options) render.Document {
 type fakeEcosystem struct {
 	graph    ecosystem.Graph
 	releases map[string][]ecosystem.Release
+	policy   ecosystem.ReleaseAgePolicy
 }
 
 func (f *fakeEcosystem) Name() string { return "composer" }
@@ -292,5 +293,5 @@ func (f *fakeEcosystem) Versions(_ context.Context, pkg string) ([]ecosystem.Rel
 }
 
 func (f *fakeEcosystem) Policy(ecosystem.Project) (ecosystem.ReleaseAgePolicy, error) {
-	return ecosystem.ReleaseAgePolicy{}, nil
+	return f.policy, nil
 }

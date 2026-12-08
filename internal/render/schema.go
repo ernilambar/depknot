@@ -63,6 +63,7 @@ const (
 	ReasonRuntimeNode                ReasonCode = "runtime_node"
 	ReasonReleaseAgePolicy           ReasonCode = "release_age_policy"
 	ReasonReleaseAgePolicyTransitive ReasonCode = "release_age_policy_transitive"
+	ReasonAbandoned                  ReasonCode = "abandoned"
 	ReasonRegistryAuthFailed         ReasonCode = "registry_auth_failed"
 	ReasonRegistryUnreachable        ReasonCode = "registry_unreachable"
 	ReasonUnparsableConstraint       ReasonCode = "unparsable_constraint"

@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -26,13 +27,24 @@ var packageNamePattern = regexp.MustCompile(`^[a-z0-9_.-]+/[a-z0-9_.-]+$`)
 // Composer reads Composer projects. A Composer value is bound to the project
 // most recently passed to Parse.
 type Composer struct {
-	client     *registry.Client
-	includeDev atomic.Bool
+	client          *registry.Client
+	includeDev      atomic.Bool
+	allowAuthorTime atomic.Bool
+
+	runtimeOnce sync.Once
+	runtimeInfo runtimeInfo
+	runtimeFn   func() runtimeInfo
+
+	versionOnce  sync.Once
+	versionMajor int
+	versionMinor int
+	versionOK    bool
+	versionFn    func() (int, int, bool)
 }
 
 // New returns a Composer metadata source.
 func New(client *registry.Client) *Composer {
-	return &Composer{client: client}
+	return &Composer{client: client, runtimeFn: detectRuntime, versionFn: detectComposerVersion}
 }
 
 // Name returns the ecosystem name.
@@ -83,9 +95,16 @@ func (c *Composer) Parse(p ecosystem.Project) (ecosystem.Graph, error) {
 			return ecosystem.Graph{}, fmt.Errorf("composer.json: %w", err)
 		}
 	}
+	c.allowAuthorTime.Store(allowsAuthorTime(manifest.Repositories))
 
 	locked := make(map[string]ecosystem.Locked, len(lock.Packages)+len(lock.PackagesDev))
-	graph := ecosystem.Graph{MinimumStability: minimumStability, PreferStable: manifest.PreferStable}
+	platform, platformKnown := c.platform(manifest)
+	graph := ecosystem.Graph{
+		MinimumStability: minimumStability,
+		PreferStable:     manifest.PreferStable,
+		Platform:         platform,
+		PlatformKnown:    platformKnown,
+	}
 	for _, group := range []struct {
 		packages []lockPackage
 		kind     ecosystem.DependencyType
@@ -139,11 +158,6 @@ func (c *Composer) Parse(p ecosystem.Project) (ecosystem.Graph, error) {
 	return graph, nil
 }
 
-// Policy returns an empty policy until cooldown support lands.
-func (c *Composer) Policy(ecosystem.Project) (ecosystem.ReleaseAgePolicy, error) {
-	return ecosystem.ReleaseAgePolicy{}, nil
-}
-
 // Versions fetches Packagist p2 metadata. The ~dev document is requested only
 // when the parsed project allows development versions.
 func (c *Composer) Versions(ctx context.Context, pkg string) ([]ecosystem.Release, error) {
@@ -189,16 +203,18 @@ func (c *Composer) fetchDocument(ctx context.Context, pkg string, dev bool) ([]e
 	}
 	releases := make([]ecosystem.Release, 0, len(packages))
 	for _, pkg := range packages {
+		publishedAt, timeSource := c.releaseTime(pkg)
 		release := ecosystem.Release{
-			Version:     pkg.Version,
-			PublishedAt: pkg.publishedAt(),
-			Requires:    pkg.Require,
-			Conflicts:   pkg.Conflict,
-			Replaces:    pkg.Replace,
-			Provides:    pkg.Provide,
-			Type:        pkg.Type,
-			Abandoned:   pkg.Abandoned.Abandoned,
-			Replacement: pkg.Abandoned.Replacement,
+			Version:           pkg.Version,
+			PublishedAt:       publishedAt,
+			PublishedAtSource: timeSource,
+			Requires:          pkg.Require,
+			Conflicts:         pkg.Conflict,
+			Replaces:          pkg.Replace,
+			Provides:          pkg.Provide,
+			Type:              pkg.Type,
+			Abandoned:         pkg.Abandoned.Abandoned,
+			Replacement:       pkg.Abandoned.Replacement,
 		}
 		releases = append(releases, release)
 	}
@@ -234,6 +250,8 @@ type manifestFile struct {
 	RequireDev       map[string]string `json:"require-dev"`
 	MinimumStability string            `json:"minimum-stability"`
 	PreferStable     bool              `json:"prefer-stable"`
+	Config           json.RawMessage   `json:"config"`
+	Repositories     json.RawMessage   `json:"repositories"`
 }
 
 func readManifest(path string) (manifestFile, error) {
@@ -292,13 +310,20 @@ type p2Package struct {
 	Abandoned abandonedField    `json:"abandoned"`
 }
 
-func (p p2Package) publishedAt() time.Time {
-	raw := p.Published
-	if raw == "" {
-		raw = p.Time
+// releaseTime prefers Packagist's published-time. The author-set time field is
+// used only when the project configured require-published-time: false.
+func (c *Composer) releaseTime(p p2Package) (time.Time, ecosystem.PublishTimeSource) {
+	if p.Published != "" {
+		if parsed, err := time.Parse(time.RFC3339, p.Published); err == nil {
+			return parsed, ecosystem.PublishTimePublished
+		}
 	}
-	parsed, _ := time.Parse(time.RFC3339, raw)
-	return parsed
+	if c.allowAuthorTime.Load() && p.Time != "" {
+		if parsed, err := time.Parse(time.RFC3339, p.Time); err == nil {
+			return parsed, ecosystem.PublishTimeAuthor
+		}
+	}
+	return time.Time{}, ecosystem.PublishTimeNone
 }
 
 type abandonedField struct {

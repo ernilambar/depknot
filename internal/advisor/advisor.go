@@ -19,8 +19,9 @@ import (
 
 // Options controls a scan.
 type Options struct {
-	IncludeDev bool
-	Package    string
+	IncludeDev  bool
+	Package     string
+	AdvisoryAge time.Duration
 }
 
 // Scanner scans projects using a set of ecosystems.
@@ -32,6 +33,7 @@ type Scanner struct {
 type scanTask struct {
 	project ecosystem.Project
 	graph   ecosystem.Graph
+	policy  ecosystem.ReleaseAgePolicy
 	dep     ecosystem.DirectDependency
 	locked  ecosystem.Locked
 	byName  map[string]ecosystem.Locked
@@ -48,7 +50,12 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 	if s.Now != nil {
 		now = s.Now
 	}
-	doc := render.NewDocument(now())
+	current := now()
+	advisoryAge := opts.AdvisoryAge
+	if advisoryAge <= 0 {
+		advisoryAge = 7 * 24 * time.Hour
+	}
+	doc := render.NewDocument(current)
 	info, err := os.Stat(dir)
 	if err != nil {
 		return doc, fmt.Errorf("stat %s: %w", dir, err)
@@ -73,14 +80,37 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 			if parseErr != nil {
 				return doc, parseErr
 			}
-			tasks, notes := buildTasks(project, graph, opts)
+			projectPolicy, policyErr := eco.Policy(project)
+			if policyErr != nil {
+				return doc, policyErr
+			}
+			for _, note := range projectPolicy.Notes {
+				doc.Notes = append(doc.Notes, render.Note{Code: note.Code, Message: note.Message})
+			}
+			if projectPolicy.Err != "" {
+				doc.Notes = append(doc.Notes, render.Note{Code: "invalid_release_age_policy", Message: projectPolicy.Err})
+			}
+			if projectPolicy.Enforced && projectPolicy.Err == "" {
+				excludes := projectPolicy.Excludes
+				if excludes == nil {
+					excludes = []string{}
+				}
+				doc.Policies = append(doc.Policies, render.Policy{
+					Ecosystem:     string(render.EcosystemComposer),
+					Manager:       eco.Name(),
+					MinReleaseAge: formatReleaseAge(projectPolicy.Duration),
+					Source:        projectPolicy.Source,
+					Excludes:      excludes,
+				})
+			}
+			tasks, notes := buildTasks(project, graph, projectPolicy, opts)
 			doc.Notes = append(doc.Notes, notes...)
 			projectResults := make([]scanResult, len(tasks))
 			group, groupCtx := errgroup.WithContext(ctx)
 			group.SetLimit(8)
 			for i := range tasks {
 				group.Go(func() error {
-					projectResults[i] = analyzeComposer(groupCtx, eco, tasks[i])
+					projectResults[i] = analyzeComposer(groupCtx, eco, tasks[i], current, advisoryAge)
 					return nil
 				})
 			}
@@ -108,7 +138,7 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 	return doc, nil
 }
 
-func buildTasks(project ecosystem.Project, graph ecosystem.Graph, opts Options) ([]scanTask, []render.Note) {
+func buildTasks(project ecosystem.Project, graph ecosystem.Graph, projectPolicy ecosystem.ReleaseAgePolicy, opts Options) ([]scanTask, []render.Note) {
 	byName := make(map[string]ecosystem.Locked, len(graph.Packages))
 	for _, pkg := range graph.Packages {
 		byName[pkg.Name] = pkg
@@ -156,7 +186,7 @@ func buildTasks(project ecosystem.Project, graph ecosystem.Graph, opts Options) 
 				Message: "Composer plugin; review plugin compatibility before updating.",
 			})
 		}
-		tasks = append(tasks, scanTask{project: project, graph: graph, dep: dep, locked: locked, byName: byName})
+		tasks = append(tasks, scanTask{project: project, graph: graph, policy: projectPolicy, dep: dep, locked: locked, byName: byName})
 	}
 	return tasks, notes
 }
@@ -204,6 +234,17 @@ func sortPackages(packages []render.Package) {
 		}
 		return a.Name < b.Name
 	})
+}
+
+func formatReleaseAge(d time.Duration) string {
+	switch {
+	case d%time.Hour == 0:
+		return fmt.Sprintf("%dh", int(d/time.Hour))
+	case d%time.Minute == 0:
+		return fmt.Sprintf("%dm", int(d/time.Minute))
+	default:
+		return d.String()
+	}
 }
 
 func summarize(doc *render.Document) {
