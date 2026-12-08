@@ -10,12 +10,8 @@ permissions:
 
 jobs:
   test:
-    name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+    name: test (macOS 15, Apple Silicon)
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -27,7 +23,7 @@ jobs:
 
   lint:
     name: lint
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

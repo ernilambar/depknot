@@ -12,6 +12,7 @@ import (
 	"github.com/ernilambar/depknot/internal/ecosystem/composer"
 	"github.com/ernilambar/depknot/internal/ecosystem/npm"
 	"github.com/ernilambar/depknot/internal/ecosystem/pnpm"
+	"github.com/ernilambar/depknot/internal/host"
 	"github.com/ernilambar/depknot/internal/registry"
 	"github.com/ernilambar/depknot/internal/render"
 	"github.com/spf13/cobra"
@@ -28,6 +29,10 @@ type scanOptions struct {
 }
 
 func main() {
+	if err := host.Check(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(2)
+	}
 	if err := newRootCommand().Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(2)
