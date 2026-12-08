@@ -24,10 +24,10 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 
 ## Conventions
 
-- **The tool name lives only in `internal/brand`.** Use `brand.Name`, `brand.EnvPrefix`, and `brand.RepoURL`; never hard-code the name in Go source. `TestNameStaysInBrandPackage` enforces this and exempts only import paths.
+- **The tool name lives only in `internal/brand`.** Use `brand.Name`, `brand.RepoURL`, and `brand.UserAgent`; never hard-code the name in Go source. `TestNameStaysInBrandPackage` enforces this and exempts only import paths.
 - **Read-only by design.** The tool never installs, updates, or writes project files, and has no config file. Do not add mutating commands or runtime writes.
 - **`unknown` beats a false `available`.** Map parse failures (`*constraint.ParseError`), auth errors (`registry.IsAuth`), and unreachable registries to `unknown`. `available` means installable, never compatible.
-- **JSON schema v1 is frozen.** Field names, field order, and `reason_code` values are public API. Update `testdata/render/document.json` deliberately; never add a `safe` field.
+- **JSON schema v1 is not frozen before v1.0.** Change field names, field order, and `reason_code` values deliberately and update `testdata/render/document.json`; never add a `safe` field.
 - **Unit tests never touch the network.** Replay registry responses with `registry.RecordedTransport` and fixtures under `testdata/registry/`; add new URLs to `index.json`.
 
 ## Quality gate

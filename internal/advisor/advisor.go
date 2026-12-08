@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -23,8 +22,6 @@ type Options struct {
 	IncludeDev  bool
 	Package     string
 	AdvisoryAge time.Duration
-	Statuses    []render.Status
-	Bumps       []render.Bump
 }
 
 // Scanner scans projects using a set of ecosystems.
@@ -155,30 +152,10 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 		}
 		return doc.Notes[i].Code < doc.Notes[j].Code
 	})
-	filterPackages(&doc, opts)
 	summarize(&doc)
 	doc.Lockfiles = sortedLockfiles(lockfiles)
 	doc.Elapsed = time.Since(started)
 	return doc, nil
-}
-
-// filterPackages keeps only the rows matching the requested verdicts and bump
-// kinds. Summary counts and suggested commands then describe the displayed set.
-func filterPackages(doc *render.Document, opts Options) {
-	if len(opts.Statuses) == 0 && len(opts.Bumps) == 0 {
-		return
-	}
-	kept := doc.Packages[:0]
-	for _, pkg := range doc.Packages {
-		if len(opts.Statuses) > 0 && !slices.Contains(opts.Statuses, pkg.Status) {
-			continue
-		}
-		if len(opts.Bumps) > 0 && !slices.Contains(opts.Bumps, pkg.Bump) {
-			continue
-		}
-		kept = append(kept, pkg)
-	}
-	doc.Packages = kept
 }
 
 func sortedLockfiles(seen map[string]struct{}) []string {

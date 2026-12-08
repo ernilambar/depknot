@@ -19,7 +19,7 @@ func TestWriteJSONGolden(t *testing.T) {
 		t.Fatalf("read golden file: %v", err)
 	}
 	if !bytes.Equal(got.Bytes(), want) {
-		t.Errorf("JSON output changed; schema v1 is frozen.\n--- got ---\n%s\n--- want ---\n%s", got.Bytes(), want)
+		t.Errorf("JSON output changed; update testdata/render/document.json deliberately.\n--- got ---\n%s\n--- want ---\n%s", got.Bytes(), want)
 	}
 }
 

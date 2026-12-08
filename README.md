@@ -21,23 +21,17 @@ Download the `depknot_<version>_darwin_arm64.tar.gz` archive from
 ## Usage
 
 ```sh
-depknot                 # scan the current directory
-depknot scan [path]     # scan another directory
+depknot            # scan the current directory
+depknot [path]     # scan another directory
 ```
 
 | Flag | Meaning |
 |---|---|
-| `--format table\|json` | Output format (default `table`) |
-| `--status <list>` | Show only these verdicts |
-| `--bump <list>` | Show only `major`, `minor`, or `patch` updates |
+| `--json` | Print JSON instead of a table |
 | `--package <name>` | Scan one direct dependency |
-| `--prod-only` | Skip development dependencies |
-| `--advisory-age <age>` | Warn about releases newer than this (`7d`, `168h`) |
-| `--all` | Show every package, warning, and note |
-| `--fail-on <list>` | Exit 1 when a displayed package matches |
-
-List flags accept comma-separated values or repeats. `--fail-on` applies to the
-displayed (filtered) set.
+| `--no-dev` | Skip development dependencies |
+| `--warn-newer-than <age>` | Warn about releases newer than this (default `7d`; also `168h`, `2w`) |
+| `-v`, `--verbose` | Show every package, warning, and note |
 
 ## Verdicts
 
@@ -50,8 +44,7 @@ code is compatible. Run your tests after updating.
 
 | Code | Meaning |
 |---|---|
-| 0 | Ran; nothing matched `--fail-on` |
-| 1 | Ran; a displayed package matched `--fail-on` |
+| 0 | Ran |
 | 2 | Tool error (bad flag, no lockfile, failure) |
 
 ## Example
@@ -67,7 +60,7 @@ package.json
 ```
 
 Up-to-date rows, repeated warnings, and branch-pinned packages are condensed.
-Pass `--all` to see every one.
+Pass `--verbose` to see every one.
 
 ## Privacy
 

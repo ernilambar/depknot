@@ -1,7 +1,7 @@
-// Package render writes scan results as JSON, tables, and Markdown.
+// Package render writes scan results as JSON and tables.
 //
-// The JSON types in this file are the public schema v1. Their JSON keys and
-// field order are frozen.
+// The JSON types in this file are schema v1. It is not frozen before v1.0, but
+// change keys, field order, and reason codes deliberately.
 package render
 
 import "time"
@@ -102,7 +102,7 @@ type Document struct {
 	Errors        []ErrorEntry `json:"errors"`
 
 	// Lockfiles names the lockfiles that contributed to the scan. It is
-	// excluded from JSON: the schema is frozen and the header is terminal-only.
+	// excluded from JSON: the header is terminal-only.
 	Lockfiles []string `json:"-"`
 	// Elapsed is the scan duration. Excluded from JSON for the same reason.
 	Elapsed time.Duration `json:"-"`

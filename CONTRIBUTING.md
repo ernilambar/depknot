@@ -56,9 +56,9 @@ Scan each bundled fixture (network required). Every command should print a
 summary line and a package table, then exit 0:
 
 ```sh
-/tmp/depknot scan testdata/scan/npm
-/tmp/depknot scan testdata/scan/pnpm
-/tmp/depknot scan testdata/scan/composer
+/tmp/depknot testdata/scan/npm
+/tmp/depknot testdata/scan/pnpm
+/tmp/depknot testdata/scan/composer
 ```
 
 Live versions drift, so table output may differ from
@@ -68,28 +68,21 @@ verdict symbols) should match.
 Exercise the flags against the npm fixture:
 
 ```sh
-/tmp/depknot scan testdata/scan/npm --format json | jq .
-/tmp/depknot scan testdata/scan/npm --status available
-/tmp/depknot scan testdata/scan/npm --bump major
-/tmp/depknot scan testdata/scan/npm --package <name>
-/tmp/depknot scan testdata/scan/npm --prod-only
-/tmp/depknot scan testdata/scan/npm --all
-/tmp/depknot scan testdata/scan/npm --advisory-age 30d
-/tmp/depknot scan testdata/scan/npm --fail-on available; echo "exit=$?"
+/tmp/depknot testdata/scan/npm --json | jq .
+/tmp/depknot testdata/scan/npm --package <name>
+/tmp/depknot testdata/scan/npm --no-dev
+/tmp/depknot testdata/scan/npm --verbose
+/tmp/depknot testdata/scan/npm --warn-newer-than 30d
 ```
 
-Expected: JSON parses with `jq`; filters show only matching rows; `--package`
-with a name from `package.json` shows that row alone (an unknown name yields an
-empty result and exits 0); `--fail-on available` exits 1 when any displayed row
-is `available`, else 0.
+Expected: JSON parses with `jq`; `--package` with a name from `package.json`
+shows that row alone (an unknown name yields an empty result and exits 0).
 
 Check the error paths (each exits 2):
 
 ```sh
-/tmp/depknot scan /tmp            # no supported manifest and lockfile
-/tmp/depknot --format yaml        # unsupported format
-/tmp/depknot --status nope        # unknown verdict
-/tmp/depknot --advisory-age 0d    # non-positive age
+/tmp/depknot /tmp                   # no supported manifest and lockfile
+/tmp/depknot --warn-newer-than 0d   # non-positive age
 ```
 
 Finally, scan a real project over the network:
@@ -110,8 +103,9 @@ no direct dependencies.
   and there is no config file.
 - `unknown` beats a false `available`. Parse failures, auth errors, and
   unreachable registries map to `unknown`.
-- JSON schema v1 is frozen. Field names, field order, and `reason_code` values
-  are public API; change `testdata/render/document.json` only deliberately.
+- JSON schema v1 is not frozen before v1.0. Change field names, field order,
+  and `reason_code` values deliberately and update
+  `testdata/render/document.json`.
 
 ## Releasing
 

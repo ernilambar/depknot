@@ -108,7 +108,7 @@ func TestWriteTableCondensesByDefault(t *testing.T) {
 	out = buf.String()
 	for _, want := range []string{"vendor/current", "Peer dependencies", "vendor/x: Pinned to dev-main"} {
 		if !strings.Contains(out, want) {
-			t.Errorf("--all output missing %q:\n%s", want, out)
+			t.Errorf("--verbose output missing %q:\n%s", want, out)
 		}
 	}
 }

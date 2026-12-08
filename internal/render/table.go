@@ -253,7 +253,7 @@ func tableNotes(doc Document, all bool) []string {
 		lines = append(lines, noteLine(strings.Join(g.packages, ", "), g.message))
 	}
 	if skipped > 0 {
-		lines = append(lines, plural(skipped, "package", "packages")+" on dev branches or commits; analysis skipped (--all to list).")
+		lines = append(lines, plural(skipped, "package", "packages")+" on dev branches or commits; analysis skipped (--verbose to list).")
 	}
 	return lines
 }
