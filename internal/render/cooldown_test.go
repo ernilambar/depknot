@@ -43,7 +43,7 @@ func TestWriteTableCooldownRow(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"(cooldown 168h, from composer.json: config.policy.cooldown.period)",
+		"(cooldown 7d, from composer.json: config.policy.cooldown.period)",
 		"⏳",
 		"available on 2026-12-14",
 		"highest installable: 1.1.0",
@@ -100,7 +100,7 @@ func TestWriteTableNodePolicySuffix(t *testing.T) {
 		t.Fatalf("WriteTable: %v", err)
 	}
 	out := buf.String()
-	if !strings.Contains(out, "(cooldown 168h, from pnpm-workspace.yaml: minimumReleaseAge 10080)") {
+	if !strings.Contains(out, "(cooldown 7d, from pnpm-workspace.yaml: minimumReleaseAge 10080)") {
 		t.Errorf("missing npm policy suffix:\n%s", out)
 	}
 	if !strings.Contains(out, "available on 2026-12-09") {

@@ -471,14 +471,23 @@ func directConflictMessage(name string, blockers []render.Blocker) string {
 	return strings.Join(parts, "; ") + "."
 }
 
+// sharedConflictMessage names each shared dependency once, followed by every
+// locked package that holds it back.
 func sharedConflictMessage(cand candidate, blockers []render.Blocker) string {
 	parts := make([]string, 0, len(blockers))
+	holders := make(map[string]int)
 	for _, blocker := range blockers {
 		if blocker.Package == blocker.Via {
 			parts = append(parts, fmt.Sprintf("%s needs %s %s; locked %s is %s", cand.release.Version, blocker.Via, blocker.Constraint, blocker.Package, blocker.Version))
 			continue
 		}
-		parts = append(parts, fmt.Sprintf("%s needs %s %s; %s %s requires %s", cand.release.Version, blocker.Via, cand.release.Requires[blocker.Via], blocker.Package, blocker.Version, blocker.Constraint))
+		holder := fmt.Sprintf("%s %s (%s)", blocker.Package, blocker.Version, blocker.Constraint)
+		if i, ok := holders[blocker.Via]; ok {
+			parts[i] += ", " + holder
+			continue
+		}
+		holders[blocker.Via] = len(parts)
+		parts = append(parts, fmt.Sprintf("%s needs %s %s; held by %s", cand.release.Version, blocker.Via, cand.release.Requires[blocker.Via], holder))
 	}
 	return strings.Join(parts, "; ") + "."
 }

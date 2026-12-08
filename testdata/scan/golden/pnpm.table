@@ -1,14 +1,14 @@
-depknot · pnpm-lock.yaml · 1 direct deps
+depknot · pnpm-lock.yaml · 1 direct dep
+2 updatable
 
 package.json
-  ✅ 🟡  vendor-pkg  1.0.0 → 1.1.0
-      ⚠ Local Node.js version was not inspected; engines requirements were not checked.
-      ⚠ Peer dependencies of 1.1.0: react ^18.0.0.
+  ✅ vendor-pkg  1.0.0 → 1.1.0  minor
 
 packages/app/package.json
-  ✅ 🟡  vendor-pkg  1.0.0 → 1.1.0
-      ⚠ Local Node.js version was not inspected; engines requirements were not checked.
-      ⚠ Peer dependencies of 1.1.0: react ^18.0.0.
+  ✅ vendor-pkg  1.0.0 → 1.1.0  minor
+
+Notes
+  - Local Node.js version was not inspected; engines requirements were not checked.
 
 Suggested
   pnpm update vendor-pkg

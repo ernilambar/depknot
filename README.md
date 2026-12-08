@@ -33,7 +33,7 @@ depknot scan [path]     # scan another directory
 | `--package <name>` | Scan one direct dependency |
 | `--prod-only` | Skip development dependencies |
 | `--advisory-age <age>` | Warn about releases newer than this (`7d`, `168h`) |
-| `--all` | Do not cap rows |
+| `--all` | Show every package, warning, and note |
 | `--fail-on <list>` | Exit 1 when a displayed package matches |
 
 List flags accept comma-separated values or repeats. `--fail-on` applies to the
@@ -59,11 +59,15 @@ code is compatible. Run your tests after updating.
 ```
 $ depknot
 depknot · package-lock.json · 5 direct deps · 700ms
+1 needs constraint change · 4 up to date
 
 package.json
-  ✏️ 🔴  @types/node  24.10.1 → 26.6.11
-      26.6.11 is outside the current constraint "24.10.1".
+  ✏️ @types/node  24.10.1 → 26.6.11  major
+     26.6.11 is outside the current constraint "24.10.1".
 ```
+
+Up-to-date rows, repeated warnings, and branch-pinned packages are condensed.
+Pass `--all` to see every one.
 
 ## Privacy
 

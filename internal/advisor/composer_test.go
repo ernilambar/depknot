@@ -302,3 +302,20 @@ func (f *fakeEcosystem) Versions(_ context.Context, pkg string) ([]ecosystem.Rel
 func (f *fakeEcosystem) Policy(ecosystem.Project) (ecosystem.ReleaseAgePolicy, error) {
 	return f.policy, nil
 }
+
+func TestSharedConflictMessageGroupsHolders(t *testing.T) {
+	cand := candidate{release: ecosystem.Release{
+		Version:  "8.32.0",
+		Requires: map[string]string{"squizlabs/php_codesniffer": "^4.0.4"},
+	}}
+	blockers := []render.Blocker{
+		{Type: render.BlockerSharedDependency, Package: "phpstan/phpdoc-parser", Version: "2.3.2", Via: "phpstan/phpdoc-parser", Constraint: "^2.4.1"},
+		{Type: render.BlockerSharedDependency, Package: "automattic/vipwpcs", Version: "3.1.0", Via: "squizlabs/php_codesniffer", Constraint: "^3.13.5"},
+		{Type: render.BlockerSharedDependency, Package: "wp-coding-standards/wpcs", Version: "3.4.1", Via: "squizlabs/php_codesniffer", Constraint: "^3.13.5"},
+	}
+	want := "8.32.0 needs phpstan/phpdoc-parser ^2.4.1; locked phpstan/phpdoc-parser is 2.3.2; " +
+		"8.32.0 needs squizlabs/php_codesniffer ^4.0.4; held by automattic/vipwpcs 3.1.0 (^3.13.5), wp-coding-standards/wpcs 3.4.1 (^3.13.5)."
+	if got := sharedConflictMessage(cand, blockers); got != want {
+		t.Errorf("sharedConflictMessage =\n%q\nwant\n%q", got, want)
+	}
+}

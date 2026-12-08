@@ -2,6 +2,7 @@ package composer
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/ernilambar/depknot/internal/ecosystem"
@@ -109,4 +110,24 @@ func findRelease(releases []ecosystem.Release, version string) ecosystem.Release
 
 func hasRelease(releases []ecosystem.Release, version string) bool {
 	return findRelease(releases, version).Version != ""
+}
+
+func TestExpandPackagesHonorsUnset(t *testing.T) {
+	items := []map[string]json.RawMessage{
+		{"version": json.RawMessage(`"2.0.0"`), "require": json.RawMessage(`{"php":">=8.1"}`), "conflict": json.RawMessage(`{"vendor/old":"<1.0"}`)},
+		{"version": json.RawMessage(`"1.1.0"`), "require": json.RawMessage(`"__unset"`), "conflict": json.RawMessage(`"__unset"`)},
+		{"version": json.RawMessage(`"1.0.0"`)},
+	}
+	packages, err := expandPackages(items)
+	if err != nil {
+		t.Fatalf("expandPackages: %v", err)
+	}
+	if got := packages[0].Require["php"]; got != ">=8.1" {
+		t.Errorf("2.0.0 php requirement = %q, want >=8.1", got)
+	}
+	for _, pkg := range packages[1:] {
+		if len(pkg.Require) != 0 || len(pkg.Conflict) != 0 {
+			t.Errorf("%s kept unset links: require=%v conflict=%v", pkg.Version, pkg.Require, pkg.Conflict)
+		}
+	}
 }

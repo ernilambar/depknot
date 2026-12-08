@@ -349,7 +349,8 @@ func (a *abandonedField) UnmarshalJSON(data []byte) error {
 }
 
 // expandPackages expands Packagist's composer/2.0 minified metadata. Entries
-// are newest first; a missing field inherits the previous entry's value.
+// are newest first; a missing field inherits the previous entry's value, and
+// the "__unset" marker removes it.
 func expandPackages(items []map[string]json.RawMessage) ([]p2Package, error) {
 	packages := make([]p2Package, 0, len(items))
 	var previous map[string]json.RawMessage
@@ -359,6 +360,10 @@ func expandPackages(items []map[string]json.RawMessage) ([]p2Package, error) {
 			merged[key] = value
 		}
 		for key, value := range item {
+			if string(value) == `"__unset"` {
+				delete(merged, key)
+				continue
+			}
 			merged[key] = value
 		}
 		encoded, err := json.Marshal(merged)

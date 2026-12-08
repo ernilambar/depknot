@@ -51,7 +51,7 @@ func TestScanGolden(t *testing.T) {
 			doc.Elapsed = 0
 
 			var table bytes.Buffer
-			if err := render.WriteTable(&table, doc, true); err != nil {
+			if err := render.WriteTable(&table, doc, false); err != nil {
 				t.Fatalf("WriteTable: %v", err)
 			}
 			var structured bytes.Buffer

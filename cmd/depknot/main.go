@@ -106,7 +106,7 @@ func addScanFlags(cmd *cobra.Command, opts *scanOptions) {
 	cmd.Flags().StringVar(&opts.format, "format", "table", "output format: table|json")
 	cmd.Flags().StringVar(&opts.packageName, "package", "", "scan only one direct package")
 	cmd.Flags().BoolVar(&opts.prodOnly, "prod-only", false, "skip development dependencies")
-	cmd.Flags().BoolVar(&opts.all, "all", false, "show every package row")
+	cmd.Flags().BoolVar(&opts.all, "all", false, "show every package, warning, and note")
 	cmd.Flags().StringSliceVar(&opts.statuses, "status", nil, "show only these verdicts: available, cooldown, needs_constraint_change, blocked, unknown")
 	cmd.Flags().StringSliceVar(&opts.bumps, "bump", nil, "show only these bump kinds: major, minor, patch")
 	cmd.Flags().StringVar(&opts.advisoryAge, "advisory-age", "7d", "warn when a release is newer than this age")
