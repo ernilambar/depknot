@@ -95,8 +95,10 @@ func analyzeNode(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, no
 			}
 		}
 	}
+	command := ""
 	if target != "" {
 		pkg.Target = &target
+		command = updateCommand(task)
 	}
 
 	if !policyApplies(task.policy, task.ecosystem, task.dep.Name, latest.version) {
@@ -105,34 +107,43 @@ func analyzeNode(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, no
 		}
 	}
 
+	pkg.NextAction = nextAction(pkg, newest, target, command)
+	return scanResult{pkg: pkg}
+}
+
+// nextAction picks what the user should do for a package. command, when set,
+// installs target, the highest version installable today; it is attached even
+// when the newest release needs a constraint change or waits on a cooldown, so
+// the in-range update still reaches the suggested commands.
+func nextAction(pkg render.Package, newest evaluation, target, command string) render.NextAction {
 	switch pkg.Status {
 	case render.StatusAvailable:
-		if target != "" {
-			pkg.NextAction = render.NextAction{Type: render.NextActionCommand, Command: updateCommand(task)}
+		if command != "" {
+			return render.NextAction{Type: render.NextActionCommand, Command: command}
 		}
 	case render.StatusNeedsConstraintChange:
-		pkg.NextAction = render.NextAction{
-			Type: render.NextActionNone,
-			Note: fmt.Sprintf("Edit the constraint to allow %s, then run your tests.", pkg.Latest),
+		note := fmt.Sprintf("Edit the constraint to allow %s, then run your tests.", pkg.Latest)
+		if command != "" {
+			return render.NextAction{Type: render.NextActionCommand, Command: command, Note: note}
 		}
+		return render.NextAction{Type: render.NextActionNone, Note: note}
 	case render.StatusBlocked:
-		if target != "" {
-			pkg.NextAction = render.NextAction{Type: render.NextActionCommand, Command: updateCommand(task)}
-		} else {
-			pkg.NextAction = render.NextAction{Type: render.NextActionNone, Note: pkg.Reason}
+		if command != "" {
+			return render.NextAction{Type: render.NextActionCommand, Command: command}
 		}
+		return render.NextAction{Type: render.NextActionNone, Note: pkg.Reason}
 	case render.StatusCooldown:
 		if !newest.until.IsZero() {
-			pkg.NextAction = render.NextAction{
+			return render.NextAction{
 				Type:        render.NextActionWait,
+				Command:     command,
 				AvailableOn: newest.until.Format(dateLayout),
 				Note:        cooldownNote(target, pkg.Installed),
 			}
-		} else {
-			pkg.NextAction = render.NextAction{Type: render.NextActionNone, Note: pkg.Reason}
 		}
+		return render.NextAction{Type: render.NextActionNone, Command: command, Note: pkg.Reason}
 	}
-	return scanResult{pkg: pkg}
+	return render.NextAction{Type: render.NextActionNone}
 }
 
 func taskEcosystem(task scanTask) render.Ecosystem {
@@ -207,11 +218,7 @@ func selectNodeCandidates(releases []ecosystem.Release, installed constraint.Ver
 
 func evaluateNodeCandidate(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, root constraint.Constraint, cand candidate, now time.Time) evaluation {
 	if !root.Matches(cand.version) {
-		return evaluation{
-			status:  render.StatusNeedsConstraintChange,
-			reason:  render.ReasonOutsideConstraint,
-			message: fmt.Sprintf("%s is outside the current constraint %q.", cand.release.Version, task.dep.Constraint),
-		}
+		return outsideConstraint(task, cand, now)
 	}
 
 	peers := nodePeerBlockers(task, cand)

@@ -27,6 +27,9 @@ type evaluation struct {
 	blockers []render.Blocker
 	warnings []render.Warning
 	until    time.Time
+	// coUpdates lists locked dependencies the candidate needs moved too;
+	// the update command then needs -W.
+	coUpdates []string
 }
 
 func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, warnNewerThan time.Duration) scanResult {
@@ -82,6 +85,7 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 	}
 
 	target := ""
+	targetEval := newest
 	if newest.status == render.StatusAvailable {
 		target = latest.release.Version
 	} else if newest.status != render.StatusUnknown {
@@ -89,12 +93,18 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 			result := evaluateComposerCandidate(ctx, eco, task, root, older, now)
 			if result.status == render.StatusAvailable {
 				target = older.release.Version
+				targetEval = result
 				break
 			}
 		}
 	}
+	command := ""
 	if target != "" {
 		pkg.Target = &target
+		command = "composer update " + pkg.Name
+		if len(targetEval.coUpdates) > 0 {
+			command += " -W"
+		}
 	}
 
 	if !policyApplies(task.policy, task.ecosystem, task.dep.Name, latest.version) {
@@ -103,29 +113,7 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 		}
 	}
 
-	switch pkg.Status {
-	case render.StatusAvailable:
-		if target != "" {
-			pkg.NextAction = render.NextAction{Type: render.NextActionCommand, Command: "composer update " + pkg.Name}
-		}
-	case render.StatusNeedsConstraintChange:
-		pkg.NextAction = render.NextAction{
-			Type: render.NextActionNone,
-			Note: fmt.Sprintf("Edit the constraint to allow %s, then run your tests.", pkg.Latest),
-		}
-	case render.StatusBlocked:
-		if target != "" {
-			pkg.NextAction = render.NextAction{Type: render.NextActionCommand, Command: "composer update " + pkg.Name}
-		} else {
-			pkg.NextAction = render.NextAction{Type: render.NextActionNone, Note: pkg.Reason}
-		}
-	case render.StatusCooldown:
-		pkg.NextAction = render.NextAction{
-			Type:        render.NextActionWait,
-			AvailableOn: newest.until.Format(dateLayout),
-			Note:        cooldownNote(target, pkg.Installed),
-		}
-	}
+	pkg.NextAction = nextAction(pkg, newest, target, command)
 	return scanResult{pkg: pkg, notes: notes}
 }
 
@@ -167,11 +155,7 @@ func selectComposerCandidates(releases []ecosystem.Release, installed constraint
 
 func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, root constraint.Constraint, cand candidate, now time.Time) evaluation {
 	if !root.Matches(cand.version) {
-		return evaluation{
-			status:  render.StatusNeedsConstraintChange,
-			reason:  render.ReasonOutsideConstraint,
-			message: fmt.Sprintf("%s is outside the current constraint %q.", cand.release.Version, task.dep.Constraint),
-		}
+		return outsideConstraint(task, cand, now)
 	}
 	blockers, problem := directBlockers(task, cand)
 	if problem != "" {
@@ -185,7 +169,7 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 			blockers: blockers,
 		}
 	}
-	blockers, problem = sharedBlockers(ctx, eco, task, cand, now)
+	blockers, coUpdates, problem := sharedBlockers(ctx, eco, task, cand, now)
 	if problem != "" {
 		return evaluation{status: render.StatusUnknown, reason: render.ReasonUnparsableConstraint, message: problem}
 	}
@@ -251,11 +235,16 @@ func evaluateComposerCandidate(ctx context.Context, eco ecosystem.Ecosystem, tas
 		}
 	}
 
+	message := "Fits the current constraint and locked graph."
+	if len(coUpdates) > 0 {
+		message = fmt.Sprintf("Fits the current constraint; also updates %s (needs -W).", strings.Join(coUpdates, ", "))
+	}
 	return evaluation{
-		status:   render.StatusAvailable,
-		reason:   render.ReasonFitsConstraint,
-		message:  "Fits the current constraint and locked graph.",
-		warnings: warnings,
+		status:    render.StatusAvailable,
+		reason:    render.ReasonFitsConstraint,
+		message:   message,
+		warnings:  warnings,
+		coUpdates: coUpdates,
 	}
 }
 
@@ -321,10 +310,11 @@ func directBlockers(task scanTask, cand candidate) ([]render.Blocker, string) {
 }
 
 // sharedBlockers lists dependencies the candidate needs at versions the
-// locked graph cannot provide. A non-empty problem means the check could not
-// be made.
-func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, cand candidate, now time.Time) ([]render.Blocker, string) {
-	var blockers []render.Blocker
+// locked graph cannot provide. A dependency that no other locked package or
+// the root manifest holds back is not a blocker: it is returned in coUpdates,
+// as "name constraint", because Composer moves it along with -W. A non-empty
+// problem means the check could not be made.
+func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, cand candidate, now time.Time) (blockers []render.Blocker, coUpdates []string, problem string) {
 	names := make([]string, 0, len(cand.release.Requires))
 	for name := range cand.release.Requires {
 		names = append(names, name)
@@ -337,7 +327,7 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 		raw := cand.release.Requires[name]
 		required, err := constraint.ParseComposer(raw)
 		if err != nil {
-			return nil, unparsableMessage(cand.release.Version, "requires", name, raw)
+			return nil, nil, unparsableMessage(cand.release.Version, "requires", name, raw)
 		}
 		if candidateProvides(cand.release, name, required) {
 			continue
@@ -348,7 +338,7 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 		}
 		version, ok := lockedVersion(lockedDependency)
 		if !ok {
-			return nil, lockedVersionProblem(lockedDependency, raw)
+			return nil, nil, lockedVersionProblem(lockedDependency, raw)
 		}
 		if required.Matches(version) {
 			continue
@@ -369,10 +359,23 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 				}{locked: other, raw: otherRaw})
 			}
 		}
+		for _, direct := range task.graph.Direct {
+			if direct.Name == name {
+				otherConstraints = append(otherConstraints, struct {
+					locked ecosystem.Locked
+					raw    string
+				}{locked: ecosystem.Locked{Name: manifestFor(task)}, raw: direct.Constraint})
+			}
+		}
 		if len(otherConstraints) == 0 {
 			// A newer dependency version that only the cooldown withholds is
 			// reported by transitiveCooldown, not as a conflict.
 			if requiredVersionGated(ctx, eco, task, name, required, now) {
+				continue
+			}
+			releases, fetchErr := eco.Versions(ctx, name)
+			if fetchErr == nil && len(matchingCandidates(releases, required, task.graph.MinimumStability)) > 0 {
+				coUpdates = append(coUpdates, name+" "+raw)
 				continue
 			}
 			blockers = append(blockers, render.Blocker{
@@ -392,7 +395,7 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 		for _, other := range otherConstraints {
 			otherRequired, parseErr := constraint.ParseComposer(other.raw)
 			if parseErr != nil {
-				return nil, unparsableMessage(other.locked.Name+" "+other.locked.Version, "requires", name, other.raw)
+				return nil, nil, unparsableMessage(other.locked.Name+" "+other.locked.Version, "requires", name, other.raw)
 			}
 			if candidateProvides(cand.release, name, otherRequired) {
 				continue
@@ -413,6 +416,10 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 			}
 		}
 		if !conflictFound {
+			if fetchErr == nil && fetched {
+				coUpdates = append(coUpdates, name+" "+raw)
+				continue
+			}
 			blockers = append(blockers, render.Blocker{
 				Type:       render.BlockerSharedDependency,
 				Package:    name,
@@ -422,7 +429,7 @@ func sharedBlockers(ctx context.Context, eco ecosystem.Ecosystem, task scanTask,
 			})
 		}
 	}
-	return blockers, ""
+	return blockers, coUpdates, ""
 }
 
 // lockedVersion returns the version a locked package is compared at. A branch
@@ -519,7 +526,7 @@ func sharedConflictMessage(cand candidate, blockers []render.Blocker) string {
 			parts = append(parts, fmt.Sprintf("%s needs %s %s; locked %s is %s", cand.release.Version, blocker.Via, blocker.Constraint, blocker.Package, blocker.Version))
 			continue
 		}
-		holder := fmt.Sprintf("%s %s (%s)", blocker.Package, blocker.Version, blocker.Constraint)
+		holder := strings.TrimSpace(blocker.Package+" "+blocker.Version) + " (" + blocker.Constraint + ")"
 		if i, ok := holders[blocker.Via]; ok {
 			parts[i] += ", " + holder
 			continue

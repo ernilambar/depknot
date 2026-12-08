@@ -326,3 +326,34 @@ func TestScanReportsManagerWarning(t *testing.T) {
 		t.Errorf("notes = %+v, want manager_selection", doc.Notes)
 	}
 }
+
+func TestScanNodeOutsideConstraintInsideCooldown(t *testing.T) {
+	eco := &fakeEcosystem{
+		name: "npm",
+		graph: nodeGraph(
+			ecosystem.DirectDependency{Name: "vendor/pkg", Constraint: "^2.1.0"},
+			ecosystem.Locked{Name: "vendor/pkg", Version: "2.1.0"},
+		),
+		releases: map[string][]ecosystem.Release{
+			"vendor/pkg": {
+				{Version: "3.0.0", PublishedAt: time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)},
+				{Version: "2.1.0", PublishedAt: time.Date(2026, 8, 5, 0, 0, 0, 0, time.UTC)},
+			},
+		},
+		policy: releaseAge(7*24*time.Hour, true),
+	}
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
+	pkg := doc.Packages[0]
+	if pkg.Status != render.StatusCooldown || pkg.ReasonCode != render.ReasonReleaseAgePolicy {
+		t.Fatalf("status = %q reason = %q, want cooldown", pkg.Status, pkg.ReasonCode)
+	}
+	if !strings.Contains(pkg.Reason, "outside the current constraint") {
+		t.Errorf("reason = %q", pkg.Reason)
+	}
+	if pkg.NextAction.AvailableOn != "2026-12-13" {
+		t.Errorf("available_on = %q", pkg.NextAction.AvailableOn)
+	}
+	if len(doc.Summary.SuggestedCommands) != 0 {
+		t.Errorf("suggested = %v", doc.Summary.SuggestedCommands)
+	}
+}

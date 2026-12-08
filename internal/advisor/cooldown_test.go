@@ -268,7 +268,7 @@ func TestScanTransitiveCooldown(t *testing.T) {
 	}
 }
 
-func TestScanTransitiveDependencyStillBlockedByLock(t *testing.T) {
+func TestScanTransitiveDependencyCoUpdates(t *testing.T) {
 	eco := &fakeEcosystem{
 		graph: ecosystem.Graph{
 			Direct: []ecosystem.DirectDependency{{Name: "vendor/pkg", Constraint: "^2.0"}},
@@ -288,8 +288,11 @@ func TestScanTransitiveDependencyStillBlockedByLock(t *testing.T) {
 	}
 	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
-	if pkg.Status != render.StatusBlocked || pkg.ReasonCode != render.ReasonSharedDependencyConflict {
-		t.Fatalf("status = %q reason = %q, want blocked shared dependency", pkg.Status, pkg.ReasonCode)
+	if pkg.Status != render.StatusAvailable {
+		t.Fatalf("status = %q reason = %q, want available", pkg.Status, pkg.ReasonCode)
+	}
+	if pkg.NextAction.Command != "composer update vendor/pkg -W" {
+		t.Errorf("command = %q, want -W", pkg.NextAction.Command)
 	}
 }
 

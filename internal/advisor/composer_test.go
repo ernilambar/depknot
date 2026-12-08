@@ -345,7 +345,7 @@ func TestSharedBlockersUseBranchAlias(t *testing.T) {
 				dep:       ecosystem.DirectDependency{Name: "wp-cli/wp-cli-tests"},
 				byName:    map[string]ecosystem.Locked{dependency.Name: dependency},
 			}
-			blockers, problem := sharedBlockers(context.Background(), nil, task, cand, time.Now())
+			blockers, _, problem := sharedBlockers(context.Background(), &fakeEcosystem{}, task, cand, time.Now())
 			if problem != tc.wantProblem {
 				t.Fatalf("problem = %q, want %q", problem, tc.wantProblem)
 			}
@@ -373,5 +373,103 @@ func TestLockedVersionFallsBackToAlias(t *testing.T) {
 		if ok != tc.ok || (ok && got.String() != tc.want) {
 			t.Errorf("lockedVersion(%+v) = %q, %v; want %q, %v", tc.locked, got.String(), ok, tc.want, tc.ok)
 		}
+	}
+}
+
+func TestScanPrereleaseInsideCaretWithDevStability(t *testing.T) {
+	eco := &fakeEcosystem{
+		graph: ecosystem.Graph{
+			Direct: []ecosystem.DirectDependency{{Name: "vendor/pkg", Constraint: "^10.0"}},
+			Packages: []ecosystem.Locked{
+				{Name: "vendor/pkg", Version: "10.0.0-alpha2"},
+			},
+			MinimumStability: constraint.StabilityDev,
+			PreferStable:     true,
+		},
+		releases: map[string][]ecosystem.Release{
+			"vendor/pkg": {{Version: "10.0.0-alpha3"}, {Version: "10.0.0-alpha2"}},
+		},
+	}
+	pkg := scanFake(t, eco, Options{IncludeDev: true}).Packages[0]
+	if pkg.Status != render.StatusAvailable {
+		t.Fatalf("status = %q reason = %q, want available", pkg.Status, pkg.Reason)
+	}
+}
+
+func TestScanSharedDependencyOnlyHeldByCandidate(t *testing.T) {
+	eco := &fakeEcosystem{
+		graph: ecosystem.Graph{
+			Direct: []ecosystem.DirectDependency{{Name: "vendor/pkg", Constraint: "^3.0"}},
+			Packages: []ecosystem.Locked{
+				{Name: "vendor/pkg", Version: "3.0.1", Requires: map[string]string{"vendor/sub": "^4.8"}},
+				{Name: "vendor/sub", Version: "4.8.12"},
+			},
+		},
+		releases: map[string][]ecosystem.Release{
+			"vendor/pkg": {
+				{Version: "3.1.0", Requires: map[string]string{"vendor/sub": "^5.7.4"}},
+				{Version: "3.0.2", Requires: map[string]string{"vendor/sub": "^4.8"}},
+			},
+			"vendor/sub": {{Version: "5.7.4"}, {Version: "4.8.12"}},
+		},
+	}
+	doc := scanFake(t, eco, Options{IncludeDev: true})
+	pkg := doc.Packages[0]
+	if pkg.Status != render.StatusAvailable {
+		t.Fatalf("status = %q reason = %q, want available", pkg.Status, pkg.Reason)
+	}
+	if pkg.Target == nil || *pkg.Target != "3.1.0" {
+		t.Errorf("target = %v, want 3.1.0", pkg.Target)
+	}
+	if pkg.NextAction.Command != "composer update vendor/pkg -W" {
+		t.Errorf("command = %q", pkg.NextAction.Command)
+	}
+}
+
+func TestScanSharedDependencyHeldByRootManifest(t *testing.T) {
+	eco := &fakeEcosystem{
+		graph: ecosystem.Graph{
+			Direct: []ecosystem.DirectDependency{
+				{Name: "vendor/pkg", Constraint: "^3.0"},
+				{Name: "vendor/sub", Constraint: "^4.8"},
+			},
+			Packages: []ecosystem.Locked{
+				{Name: "vendor/pkg", Version: "3.0.1"},
+				{Name: "vendor/sub", Version: "4.8.12"},
+			},
+		},
+		releases: map[string][]ecosystem.Release{
+			"vendor/pkg": {{Version: "3.1.0", Requires: map[string]string{"vendor/sub": "^5.7.4"}}},
+			"vendor/sub": {{Version: "5.7.4"}, {Version: "4.8.12"}},
+		},
+	}
+	doc := scanFake(t, eco, Options{IncludeDev: true, Package: "vendor/pkg"})
+	pkg := doc.Packages[0]
+	if pkg.Status != render.StatusBlocked || pkg.ReasonCode != render.ReasonSharedDependencyConflict {
+		t.Fatalf("status = %q reason = %q, want blocked shared dependency", pkg.Status, pkg.ReasonCode)
+	}
+	want := `3.1.0 needs vendor/sub ^5.7.4; held by composer.json (^4.8).`
+	if pkg.Reason != want {
+		t.Errorf("reason = %q, want %q", pkg.Reason, want)
+	}
+}
+
+func TestScanNeedsConstraintChangeSuggestsInRangeTarget(t *testing.T) {
+	eco := &fakeEcosystem{
+		graph: ecosystem.Graph{
+			Direct:   []ecosystem.DirectDependency{{Name: "vendor/pkg", Constraint: "^1.0"}},
+			Packages: []ecosystem.Locked{{Name: "vendor/pkg", Version: "1.0.0"}},
+		},
+		releases: map[string][]ecosystem.Release{
+			"vendor/pkg": {{Version: "2.0.0"}, {Version: "1.1.0"}},
+		},
+	}
+	doc := scanFake(t, eco, Options{IncludeDev: true})
+	pkg := doc.Packages[0]
+	if pkg.Status != render.StatusNeedsConstraintChange {
+		t.Fatalf("status = %q", pkg.Status)
+	}
+	if len(doc.Summary.SuggestedCommands) != 1 || doc.Summary.SuggestedCommands[0] != "composer update vendor/pkg" {
+		t.Errorf("suggested = %v", doc.Summary.SuggestedCommands)
 	}
 }

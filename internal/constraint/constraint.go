@@ -159,6 +159,9 @@ func parse(raw string, mode parseMode) (Constraint, error) {
 		if hasFlag && stability < c.stability {
 			c.stability = stability
 		}
+		if mode == modeComposer {
+			comps = composerDevBounds(comps)
+		}
 		c.groups = append(c.groups, comps)
 	}
 	if c.branch != "" && len(c.groups) > 0 {

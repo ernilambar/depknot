@@ -122,6 +122,13 @@ func TestComposerConstraintMatches(t *testing.T) {
 		{"1.0.0.4", "1.0.0.4", true},
 		{"1.0.0.4", "1.0.0.5", false},
 		{"^1.0@dev", "1.5.0-beta", true},
+		{"^10.0", "10.0.0-alpha3", true},
+		{"^10.0", "11.0.0-alpha1", false},
+		{">=1.0", "1.0.0-beta", true},
+		{"<2.0", "2.0.0-beta", false},
+		{"1.2.*", "1.2.0-RC1", true},
+		{"1.2.*", "1.3.0-alpha", false},
+		{"1.0.0 - 2.1.0", "2.1.0-beta", true},
 	}
 	for _, tc := range tests {
 		c, err := ParseComposer(tc.expr)

@@ -288,6 +288,24 @@ func policyIgnored(p ecosystem.ReleaseAgePolicy, ecosystemName, name string, ver
 	return false
 }
 
+// outsideConstraint evaluates a candidate the manifest excludes. The
+// release-age policy still applies: a release inside the cooldown is not
+// installable even after the constraint is edited.
+func outsideConstraint(task scanTask, cand candidate, now time.Time) evaluation {
+	message := fmt.Sprintf("%s is outside the current constraint %q.", cand.release.Version, task.dep.Constraint)
+	warnings, gated := releaseAgeCheck(task, cand, now)
+	if gated != nil {
+		gated.message = message + " " + gated.message
+		return *gated
+	}
+	return evaluation{
+		status:   render.StatusNeedsConstraintChange,
+		reason:   render.ReasonOutsideConstraint,
+		message:  message,
+		warnings: warnings,
+	}
+}
+
 // releaseAgeCheck applies the project's release-age policy to one candidate.
 func releaseAgeCheck(task scanTask, cand candidate, now time.Time) ([]render.Warning, *evaluation) {
 	policy := task.policy

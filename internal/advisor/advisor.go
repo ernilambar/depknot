@@ -320,7 +320,7 @@ func summarize(doc *render.Document) {
 		case render.StatusUnknown:
 			doc.Summary.Unknown++
 		}
-		if pkg.NextAction.Type == render.NextActionCommand && pkg.NextAction.Command != "" {
+		if pkg.NextAction.Command != "" {
 			if _, ok := seenCommands[pkg.NextAction.Command]; !ok {
 				seenCommands[pkg.NextAction.Command] = struct{}{}
 				doc.Summary.SuggestedCommands = append(doc.Summary.SuggestedCommands, pkg.NextAction.Command)

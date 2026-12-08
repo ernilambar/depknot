@@ -33,6 +33,10 @@ func lowerBound(raw string, mode parseMode) (Version, bool) {
 			found = true
 		}
 	}
+	if mode == modeComposer && len(lowest.pre) == 1 && lowest.pre[0] == "dev" {
+		// Drop the -dev floor composerDevBounds adds; callers want a release.
+		lowest = versionFromSegments(lowest.segments, nil)
+	}
 	return lowest, found
 }
 
