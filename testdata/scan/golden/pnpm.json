@@ -1,0 +1,75 @@
+{
+  "schema_version": "1",
+  "generated_at": "2026-12-08T05:30:00Z",
+  "summary": {
+    "available": 2,
+    "cooldown": 0,
+    "needs_constraint_change": 0,
+    "blocked": 0,
+    "unknown": 0,
+    "suggested_commands": [
+      "pnpm update vendor-pkg"
+    ]
+  },
+  "policies": [],
+  "packages": [
+    {
+      "name": "vendor-pkg",
+      "ecosystem": "npm",
+      "manifest": "package.json",
+      "dependency_type": "prod",
+      "installed": "1.0.0",
+      "latest": "1.1.0",
+      "target": "1.1.0",
+      "bump": "minor",
+      "status": "available",
+      "reason_code": "fits_constraint",
+      "reason": "Fits the current constraint and locked graph.",
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "runtime_unknown",
+          "message": "Local Node.js version was not inspected; engines requirements were not checked."
+        },
+        {
+          "code": "peer_dependencies",
+          "message": "Peer dependencies of 1.1.0: react ^18.0.0."
+        }
+      ],
+      "next_action": {
+        "type": "command",
+        "command": "pnpm update vendor-pkg"
+      }
+    },
+    {
+      "name": "vendor-pkg",
+      "ecosystem": "npm",
+      "manifest": "packages/app/package.json",
+      "dependency_type": "prod",
+      "installed": "1.0.0",
+      "latest": "1.1.0",
+      "target": "1.1.0",
+      "bump": "minor",
+      "status": "available",
+      "reason_code": "fits_constraint",
+      "reason": "Fits the current constraint and locked graph.",
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "runtime_unknown",
+          "message": "Local Node.js version was not inspected; engines requirements were not checked."
+        },
+        {
+          "code": "peer_dependencies",
+          "message": "Peer dependencies of 1.1.0: react ^18.0.0."
+        }
+      ],
+      "next_action": {
+        "type": "command",
+        "command": "pnpm update vendor-pkg"
+      }
+    }
+  ],
+  "notes": [],
+  "errors": []
+}

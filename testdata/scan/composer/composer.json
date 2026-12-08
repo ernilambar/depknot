@@ -1,0 +1,6 @@
+{
+  "name": "fixture/composer",
+  "require": {
+    "vendor/pkg": "^1.0"
+  }
+}

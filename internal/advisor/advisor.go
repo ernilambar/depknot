@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -22,6 +23,8 @@ type Options struct {
 	IncludeDev  bool
 	Package     string
 	AdvisoryAge time.Duration
+	Statuses    []render.Status
+	Bumps       []render.Bump
 }
 
 // Scanner scans projects using a set of ecosystems.
@@ -47,6 +50,7 @@ type scanResult struct {
 
 // Scan detects and scans projects under dir.
 func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Document, error) {
+	started := time.Now()
 	now := time.Now
 	if s.Now != nil {
 		now = s.Now
@@ -66,6 +70,7 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 	}
 
 	projectCount := 0
+	lockfiles := make(map[string]struct{})
 	var results []scanResult
 	for _, eco := range s.Ecosystems {
 		projects, detectErr := eco.Detect(dir)
@@ -74,6 +79,9 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 		}
 		for _, project := range projects {
 			projectCount++
+			if project.LockfilePath != "" {
+				lockfiles[filepath.Base(project.LockfilePath)] = struct{}{}
+			}
 			graph, parseErr := eco.Parse(project)
 			if parseErr != nil {
 				return doc, parseErr
@@ -117,7 +125,12 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 			group, groupCtx := errgroup.WithContext(ctx)
 			group.SetLimit(8)
 			for i := range tasks {
-				group.Go(func() error {
+				group.Go(func() (err error) {
+					defer func() {
+						if r := recover(); r != nil {
+							err = fmt.Errorf("internal failure analyzing %s: %v", tasks[i].dep.Name, r)
+						}
+					}()
 					projectResults[i] = analyzeTask(groupCtx, eco, tasks[i], current, advisoryAge)
 					return nil
 				})
@@ -142,8 +155,39 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 		}
 		return doc.Notes[i].Code < doc.Notes[j].Code
 	})
+	filterPackages(&doc, opts)
 	summarize(&doc)
+	doc.Lockfiles = sortedLockfiles(lockfiles)
+	doc.Elapsed = time.Since(started)
 	return doc, nil
+}
+
+// filterPackages keeps only the rows matching the requested verdicts and bump
+// kinds. Summary counts and suggested commands then describe the displayed set.
+func filterPackages(doc *render.Document, opts Options) {
+	if len(opts.Statuses) == 0 && len(opts.Bumps) == 0 {
+		return
+	}
+	kept := doc.Packages[:0]
+	for _, pkg := range doc.Packages {
+		if len(opts.Statuses) > 0 && !slices.Contains(opts.Statuses, pkg.Status) {
+			continue
+		}
+		if len(opts.Bumps) > 0 && !slices.Contains(opts.Bumps, pkg.Bump) {
+			continue
+		}
+		kept = append(kept, pkg)
+	}
+	doc.Packages = kept
+}
+
+func sortedLockfiles(seen map[string]struct{}) []string {
+	names := make([]string, 0, len(seen))
+	for name := range seen {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 func buildTasks(ecosystemName string, project ecosystem.Project, graph ecosystem.Graph, projectPolicy ecosystem.ReleaseAgePolicy, opts Options) ([]scanTask, []render.Note) {

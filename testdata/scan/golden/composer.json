@@ -1,0 +1,43 @@
+{
+  "schema_version": "1",
+  "generated_at": "2026-12-08T05:30:00Z",
+  "summary": {
+    "available": 1,
+    "cooldown": 0,
+    "needs_constraint_change": 0,
+    "blocked": 0,
+    "unknown": 0,
+    "suggested_commands": [
+      "composer update vendor/pkg"
+    ]
+  },
+  "policies": [],
+  "packages": [
+    {
+      "name": "vendor/pkg",
+      "ecosystem": "composer",
+      "manifest": "composer.json",
+      "dependency_type": "prod",
+      "installed": "1.0.0",
+      "latest": "1.2.0",
+      "target": "1.2.0",
+      "bump": "minor",
+      "status": "available",
+      "reason_code": "fits_constraint",
+      "reason": "Fits the current constraint and locked graph.",
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "runtime_unknown",
+          "message": "Local PHP runtime was not inspected; php requirements were not checked."
+        }
+      ],
+      "next_action": {
+        "type": "command",
+        "command": "composer update vendor/pkg"
+      }
+    }
+  ],
+  "notes": [],
+  "errors": []
+}

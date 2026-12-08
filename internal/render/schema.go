@@ -100,6 +100,12 @@ type Document struct {
 	Packages      []Package    `json:"packages"`
 	Notes         []Note       `json:"notes"`
 	Errors        []ErrorEntry `json:"errors"`
+
+	// Lockfiles names the lockfiles that contributed to the scan. It is
+	// excluded from JSON: the schema is frozen and the header is terminal-only.
+	Lockfiles []string `json:"-"`
+	// Elapsed is the scan duration. Excluded from JSON for the same reason.
+	Elapsed time.Duration `json:"-"`
 }
 
 // Summary counts verdicts and collects suggested commands.
@@ -187,6 +193,7 @@ func NewDocument(generatedAt time.Time) Document {
 		Packages:      []Package{},
 		Notes:         []Note{},
 		Errors:        []ErrorEntry{},
+		Lockfiles:     []string{},
 	}
 }
 

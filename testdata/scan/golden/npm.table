@@ -1,0 +1,9 @@
+depknot · package-lock.json · 1 direct deps
+
+package.json
+  ✅ 🟡  vendor-pkg  1.0.0 → 1.1.0
+      ⚠ Local Node.js version was not inspected; engines requirements were not checked.
+      ⚠ Peer dependencies of 1.1.0: react ^18.0.0.
+
+Suggested
+  npm update vendor-pkg

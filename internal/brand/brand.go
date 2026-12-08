@@ -10,8 +10,6 @@ import (
 const (
 	// Name is the binary name, help text prefix, and cache directory name.
 	Name = "depknot"
-	// EnvPrefix is prepended to every environment variable the CLI reads.
-	EnvPrefix = "DEPKNOT_"
 	// RepoURL is the public source repository.
 	RepoURL = "https://github.com/ernilambar/depknot"
 )
@@ -29,9 +27,4 @@ func CacheDir() (string, error) {
 		return "", err
 	}
 	return filepath.Join(base, Name), nil
-}
-
-// Env reads an environment variable whose name is prefixed with EnvPrefix.
-func Env(key string) string {
-	return os.Getenv(EnvPrefix + key)
 }

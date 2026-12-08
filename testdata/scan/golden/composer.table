@@ -1,0 +1,8 @@
+depknot · composer.lock · 1 direct deps
+
+composer.json
+  ✅ 🟡  vendor/pkg  1.0.0 → 1.2.0
+      ⚠ Local PHP runtime was not inspected; php requirements were not checked.
+
+Suggested
+  composer update vendor/pkg

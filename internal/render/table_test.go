@@ -26,13 +26,15 @@ func TestWriteTableReportsBlockedPackage(t *testing.T) {
 	doc := NewDocument(time.Date(2026, 12, 8, 5, 30, 0, 0, time.UTC))
 	doc.Packages = []Package{pkg}
 	doc.Summary.Blocked = 1
+	doc.Lockfiles = []string{"composer.lock", "pnpm-lock.yaml"}
+	doc.Elapsed = 2400 * time.Millisecond
 
 	var buf bytes.Buffer
 	if err := WriteTable(&buf, doc, false); err != nil {
 		t.Fatalf("WriteTable: %v", err)
 	}
 	out := buf.String()
-	for _, want := range []string{"composer.json", "⛔", "vendor/pkg", "1.5.0 → 2.0.0", "highest installable: 1.9.0", "vendor/other 1.0.0 requires"} {
+	for _, want := range []string{"composer.lock, pnpm-lock.yaml", "2.4s", "composer.json", "⛔", "vendor/pkg", "1.5.0 → 2.0.0", "highest installable: 1.9.0", "vendor/other 1.0.0 requires"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q:\n%s", want, out)
 		}

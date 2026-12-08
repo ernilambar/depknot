@@ -46,7 +46,7 @@ func TestNameStaysInBrandPackage(t *testing.T) {
 		scanned++
 		for i, line := range strings.Split(string(src), "\n") {
 			if lineNamesTool(line, importLine, needle) {
-				t.Errorf("%s:%d contains the tool name; use brand.Name, brand.EnvPrefix, or brand.RepoURL instead", rel, i+1)
+				t.Errorf("%s:%d contains the tool name; use brand.Name or brand.RepoURL instead", rel, i+1)
 				break
 			}
 		}

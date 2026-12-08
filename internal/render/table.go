@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/ernilambar/depknot/internal/brand"
 )
@@ -22,7 +23,15 @@ func WriteTable(w io.Writer, doc Document, all bool) error {
 			direct[note.Package] = struct{}{}
 		}
 	}
-	_, _ = fmt.Fprintf(&b, "%s · %d direct deps\n", brand.Name, len(direct))
+	header := brand.Name
+	if len(doc.Lockfiles) > 0 {
+		header += " · " + strings.Join(doc.Lockfiles, ", ")
+	}
+	header += fmt.Sprintf(" · %d direct deps", len(direct))
+	if doc.Elapsed > 0 {
+		header += " · " + formatElapsed(doc.Elapsed)
+	}
+	b.WriteString(header + "\n")
 	if len(doc.Packages) == 0 {
 		b.WriteString("No direct dependencies matched.\n")
 	}
@@ -146,6 +155,13 @@ func bumpSymbol(bump Bump) string {
 	default:
 		return "⚪"
 	}
+}
+
+func formatElapsed(d time.Duration) string {
+	if d < 100*time.Millisecond {
+		return "<0.1s"
+	}
+	return d.Round(100 * time.Millisecond).String()
 }
 
 func allUpToDate(doc Document) bool {

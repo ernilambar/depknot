@@ -1,0 +1,21 @@
+lockfileVersion: '9.0'
+
+importers:
+  .:
+    dependencies:
+      vendor-pkg:
+        specifier: ^1.0.0
+        version: 1.0.0
+  packages/app:
+    dependencies:
+      vendor-pkg:
+        specifier: ^1.0.0
+        version: 1.0.0
+
+packages:
+  vendor-pkg@1.0.0:
+    resolution: {integrity: sha512-fixture}
+    engines: {node: '>=18'}
+
+snapshots:
+  vendor-pkg@1.0.0: {}
