@@ -201,8 +201,10 @@ func IsAuth(err error) bool {
 	return errors.As(err, &httpErr) && (httpErr.StatusCode == http.StatusUnauthorized || httpErr.StatusCode == http.StatusForbidden)
 }
 
-// IsNotFound reports whether err is an HTTP 404 response.
+// IsNotFound reports whether err is an HTTP 404 or 410 response. The Go
+// module proxy uses 410 for a module path that no longer exists.
 func IsNotFound(err error) bool {
 	var httpErr *HTTPError
-	return errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound
+	return errors.As(err, &httpErr) &&
+		(httpErr.StatusCode == http.StatusNotFound || httpErr.StatusCode == http.StatusGone)
 }

@@ -48,6 +48,7 @@ type Ecosystem string
 const (
 	EcosystemComposer Ecosystem = "composer"
 	EcosystemNPM      Ecosystem = "npm"
+	EcosystemGo       Ecosystem = "go"
 )
 
 // ReasonCode is a fixed identifier for the logic behind a verdict.
@@ -61,6 +62,7 @@ const (
 	ReasonSharedDependencyConflict   ReasonCode = "shared_dependency_conflict"
 	ReasonRuntimePHP                 ReasonCode = "runtime_php"
 	ReasonRuntimeNode                ReasonCode = "runtime_node"
+	ReasonRuntimeGo                  ReasonCode = "runtime_go"
 	ReasonReleaseAgePolicy           ReasonCode = "release_age_policy"
 	ReasonReleaseAgePolicyTransitive ReasonCode = "release_age_policy_transitive"
 	ReasonAbandoned                  ReasonCode = "abandoned"

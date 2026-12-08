@@ -19,16 +19,22 @@ func analyzeTask(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, no
 		return analyzeComposer(ctx, eco, task, now, warnNewerThan)
 	case "npm", "pnpm", "bun":
 		return analyzeNode(ctx, eco, task, now, warnNewerThan)
+	case "go":
+		return analyzeGo(ctx, eco, task, now, warnNewerThan)
 	default:
 		return unknownResult(task, render.ReasonRegistryUnreachable, fmt.Sprintf("unsupported ecosystem %q", task.ecosystem))
 	}
 }
 
 func renderEcosystem(name string) string {
-	if name == "composer" {
+	switch name {
+	case "composer":
 		return string(render.EcosystemComposer)
+	case "go":
+		return string(render.EcosystemGo)
+	default:
+		return string(render.EcosystemNPM)
 	}
-	return string(render.EcosystemNPM)
 }
 
 func analyzeNode(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, warnNewerThan time.Duration) scanResult {
@@ -147,10 +153,14 @@ func nextAction(pkg render.Package, newest evaluation, target, command string) r
 }
 
 func taskEcosystem(task scanTask) render.Ecosystem {
-	if task.ecosystem == "composer" {
+	switch task.ecosystem {
+	case "composer":
 		return render.EcosystemComposer
+	case "go":
+		return render.EcosystemGo
+	default:
+		return render.EcosystemNPM
 	}
-	return render.EcosystemNPM
 }
 
 func basePackage(task scanTask, ecosystemName render.Ecosystem) render.Package {
@@ -169,10 +179,14 @@ func manifestFor(task scanTask) string {
 	if task.dep.Manifest != "" {
 		return task.dep.Manifest
 	}
-	if task.ecosystem == "composer" {
+	switch task.ecosystem {
+	case "composer":
 		return "composer.json"
+	case "go":
+		return "go.mod"
+	default:
+		return "package.json"
 	}
-	return "package.json"
 }
 
 func registryPackageName(task scanTask) string {

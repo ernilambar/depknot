@@ -30,6 +30,8 @@ type evaluation struct {
 	// coUpdates lists locked dependencies the candidate needs moved too;
 	// the update command then needs -W.
 	coUpdates []string
+	// release is the evaluated version's metadata, when fetched.
+	release ecosystem.Release
 }
 
 func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, warnNewerThan time.Duration) scanResult {

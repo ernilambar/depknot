@@ -110,13 +110,14 @@ func TestGetJSONRejectsInvalidJSON(t *testing.T) {
 
 func TestHTTPErrorClassification(t *testing.T) {
 	tests := []struct {
-		status   int
-		wantAuth bool
-		want404  bool
+		status     int
+		wantAuth   bool
+		wantNotFnd bool
 	}{
 		{http.StatusUnauthorized, true, false},
 		{http.StatusForbidden, true, false},
 		{http.StatusNotFound, false, true},
+		{http.StatusGone, false, true},
 		{http.StatusInternalServerError, false, false},
 	}
 	for _, tc := range tests {
@@ -131,8 +132,8 @@ func TestHTTPErrorClassification(t *testing.T) {
 		if got := IsAuth(err); got != tc.wantAuth {
 			t.Errorf("status %d: IsAuth = %v, want %v", tc.status, got, tc.wantAuth)
 		}
-		if got := IsNotFound(err); got != tc.want404 {
-			t.Errorf("status %d: IsNotFound = %v, want %v", tc.status, got, tc.want404)
+		if got := IsNotFound(err); got != tc.wantNotFnd {
+			t.Errorf("status %d: IsNotFound = %v, want %v", tc.status, got, tc.wantNotFnd)
 		}
 	}
 }

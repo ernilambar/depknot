@@ -265,14 +265,14 @@ func noteLine(packages, message string) string {
 	return packages + ": " + message
 }
 
-// mergeCommands joins "<manager> update <name>" commands into one command per
-// manager. Any other command is kept as is.
+// mergeCommands joins "<manager> update <name>" and "go get <module>@<version>"
+// commands into one command per manager. Any other command is kept as is.
 func mergeCommands(commands []string) []string {
 	var out []string
 	index := make(map[string]int)
 	for _, command := range commands {
-		manager, name, ok := strings.Cut(command, " update ")
-		if !ok || strings.ContainsAny(manager, " ") || strings.ContainsAny(name, " ") {
+		manager, name, ok := mergeable(command)
+		if !ok {
 			out = append(out, command)
 			continue
 		}
@@ -284,6 +284,21 @@ func mergeCommands(commands []string) []string {
 		out = append(out, command)
 	}
 	return out
+}
+
+// mergeable reports the manager prefix and argument list of a command that can
+// be combined with another command from the same manager.
+func mergeable(command string) (manager, name string, ok bool) {
+	if manager, name, ok := strings.Cut(command, " update "); ok {
+		if strings.ContainsAny(manager, " ") || strings.ContainsAny(name, " ") {
+			return "", "", false
+		}
+		return manager, name, true
+	}
+	if name, ok := strings.CutPrefix(command, "go get "); ok && !strings.ContainsAny(name, " ") {
+		return "go get", name, true
+	}
+	return "", "", false
 }
 
 func policySuffix(doc Document, manifest string, packages []Package) string {

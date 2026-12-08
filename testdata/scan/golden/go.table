@@ -1,0 +1,21 @@
+depknot · go.mod · 5 direct deps
+1 needs constraint change · 4 updatable
+
+go.mod
+  ✏️ gopkg.in/yaml.v2              v2.4.0                             → v3.0.1   major
+     v3 is a new module path gopkg.in/yaml.v3; update imports.
+  ✅ github.com/example/pseudo     v0.0.0-20240101000000-abcdefabcdef → v0.1.0   major
+  ✅ github.com/example/needsgo    v1.0.0                             → v1.1.0   minor
+     ⚠ Raises the go directive to 1.26.
+  ✅ github.com/example/retracted  v1.0.0                             → v1.2.0   minor
+  ✅ github.com/spf13/cobra        v1.8.0                             → v1.10.2  minor
+     ⚠ Also upgrades github.com/spf13/pflag v1.0.5 → v1.0.9.
+     ⚠ Released 30 minutes ago. Publication time is author-set.
+
+Notes
+  - Local Go toolchain was not inspected; go directives were not checked.
+  - github.com/example/pseudo: Installed from a pseudo-version; tagged releases are compared.
+  - github.com/example/replaced: Replaced by ../replaced; update analysis skipped.
+
+Suggested
+  go get github.com/example/pseudo@v0.1.0 github.com/example/needsgo@v1.1.0 github.com/example/retracted@v1.2.0 github.com/spf13/cobra@v1.10.2

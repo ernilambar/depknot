@@ -27,6 +27,86 @@
     "https://registry.npmjs.org/vendor-pkg": {
       "file": "npm-vendor-pkg.json",
       "status": 200
+    },
+    "https://proxy.golang.org/github.com/spf13/cobra/@v/list": {
+      "file": "go-cobra-list.txt",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/spf13/cobra/@v/v1.10.2.info": {
+      "file": "go-cobra-v1.10.2.info",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/spf13/cobra/@v/v1.10.2.mod": {
+      "file": "go-cobra-v1.10.2.mod",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/spf13/cobra/v2/@v/list": {
+      "file": "go-404.json",
+      "status": 404
+    },
+    "https://proxy.golang.org/gopkg.in/yaml.v2/@v/list": {
+      "file": "go-yaml-v2-list.txt",
+      "status": 200
+    },
+    "https://proxy.golang.org/gopkg.in/yaml.v2/@v/v2.4.0.mod": {
+      "file": "go-yaml-v2.mod",
+      "status": 200
+    },
+    "https://proxy.golang.org/gopkg.in/yaml.v3/@v/list": {
+      "file": "go-yaml-v3-list.txt",
+      "status": 200
+    },
+    "https://proxy.golang.org/gopkg.in/yaml.v4/@v/list": {
+      "file": "go-404.json",
+      "status": 404
+    },
+    "https://proxy.golang.org/github.com/example/pseudo/@v/list": {
+      "file": "go-pseudo-list.txt",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/pseudo/@v/v0.1.0.info": {
+      "file": "go-pseudo-v0.1.0.info",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/pseudo/@v/v0.1.0.mod": {
+      "file": "go-pseudo-v0.1.0.mod",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/pseudo/v2/@v/list": {
+      "file": "go-404.json",
+      "status": 404
+    },
+    "https://proxy.golang.org/github.com/example/retracted/@v/list": {
+      "file": "go-retracted-list.txt",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/retracted/@v/v1.2.0.info": {
+      "file": "go-retracted-v1.2.0.info",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/retracted/@v/v1.2.0.mod": {
+      "file": "go-retracted-v1.2.0.mod",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/retracted/v2/@v/list": {
+      "file": "go-404.json",
+      "status": 404
+    },
+    "https://proxy.golang.org/github.com/example/needsgo/@v/list": {
+      "file": "go-needsgo-list.txt",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/needsgo/@v/v1.1.0.info": {
+      "file": "go-needsgo-v1.1.0.info",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/needsgo/@v/v1.1.0.mod": {
+      "file": "go-needsgo-v1.1.0.mod",
+      "status": 200
+    },
+    "https://proxy.golang.org/github.com/example/needsgo/v2/@v/list": {
+      "file": "go-404.json",
+      "status": 404
     }
   }
 }

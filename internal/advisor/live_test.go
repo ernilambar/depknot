@@ -12,6 +12,7 @@ import (
 	"github.com/ernilambar/depknot/internal/ecosystem"
 	"github.com/ernilambar/depknot/internal/ecosystem/bun"
 	"github.com/ernilambar/depknot/internal/ecosystem/composer"
+	"github.com/ernilambar/depknot/internal/ecosystem/gomod"
 	"github.com/ernilambar/depknot/internal/ecosystem/npm"
 	"github.com/ernilambar/depknot/internal/ecosystem/pnpm"
 	"github.com/ernilambar/depknot/internal/registry"
@@ -26,7 +27,7 @@ func TestLiveScan(t *testing.T) {
 	}
 	client := registry.New(registry.Options{UserAgent: brand.UserAgent("live-test")})
 	scanner := Scanner{
-		Ecosystems: []ecosystem.Ecosystem{composer.New(client), npm.New(client), pnpm.New(client), bun.New(client)},
+		Ecosystems: []ecosystem.Ecosystem{composer.New(client), npm.New(client), pnpm.New(client), bun.New(client), gomod.New(client)},
 		Now:        time.Now,
 	}
 	doc, err := scanner.Scan(context.Background(), dir, Options{IncludeDev: true})

@@ -125,7 +125,7 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 					Excludes:      excludes,
 				})
 			}
-			tasks, notes := buildTasks(eco.Name(), project, graph, projectPolicy, opts)
+			tasks, notes := buildTasks(eco, project, graph, projectPolicy, opts)
 			doc.Notes = append(doc.Notes, notes...)
 			projectResults := make([]scanResult, len(tasks))
 			group, groupCtx := errgroup.WithContext(ctx)
@@ -179,7 +179,8 @@ func sortedLockfiles(seen map[string]struct{}) []string {
 	return names
 }
 
-func buildTasks(ecosystemName string, project ecosystem.Project, graph ecosystem.Graph, projectPolicy ecosystem.ReleaseAgePolicy, opts Options) ([]scanTask, []render.Note) {
+func buildTasks(eco ecosystem.Ecosystem, project ecosystem.Project, graph ecosystem.Graph, projectPolicy ecosystem.ReleaseAgePolicy, opts Options) ([]scanTask, []render.Note) {
+	ecosystemName := eco.Name()
 	byName := make(map[string]ecosystem.Locked, len(graph.Packages))
 	for _, pkg := range graph.Packages {
 		byName[pkg.Name] = pkg
@@ -230,6 +231,24 @@ func buildTasks(ecosystemName string, project ecosystem.Project, graph ecosystem
 					Code:    "composer_plugin",
 					Package: dep.Name,
 					Message: "Composer plugin; review plugin compatibility before updating.",
+				})
+			}
+		case "go":
+			if goEco, ok := eco.(goProject); ok {
+				if target, replaced := goEco.Replaced(dep.Name, dep.Constraint); replaced {
+					notes = append(notes, render.Note{
+						Code:    "replaced",
+						Package: dep.Name,
+						Message: fmt.Sprintf("Replaced by %s; update analysis skipped.", target),
+					})
+					continue
+				}
+			}
+			if isPseudoVersion(dep.Constraint) {
+				notes = append(notes, render.Note{
+					Code:    "pseudo_version",
+					Package: dep.Name,
+					Message: "Installed from a pseudo-version; tagged releases are compared.",
 				})
 			}
 		default:

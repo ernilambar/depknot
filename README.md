@@ -1,8 +1,8 @@
 # depknot
 
 Shows which dependency updates you can install now, and what blocks the rest.
-Reads `composer.lock`, `package-lock.json`, `pnpm-lock.yaml`, and `bun.lock`.
-Read-only.
+Reads `composer.lock`, `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and
+`go.mod`. Read-only.
 
 ## Install
 
@@ -51,8 +51,12 @@ Legacy binary `bun.lockb` files are not read. Migrate one with
 
 Docs: [verdicts and reason codes](docs/verdicts.md).
 
-Network calls go only to `repo.packagist.org` and `registry.npmjs.org`. No
-telemetry.
+Network calls go only to `repo.packagist.org`, `registry.npmjs.org`, and
+`proxy.golang.org` (or your `GOPROXY`). No telemetry.
+
+Go modules have no development dependencies, so `--no-dev` has no effect on
+them, and VCS lookups are never performed: `GOPROXY=direct`, `GOPROXY=off`, and
+private modules (`GOPRIVATE`/`GONOPROXY`) report `unknown`.
 
 ## License
 

@@ -14,6 +14,11 @@ updating.
 
 `unknown` never counts as up to date, and never becomes `available` by guessing.
 
+Go modules use minimum version selection, so they never produce `cooldown`,
+`direct_conflict`, `shared_dependency_conflict`, or `peer_conflict`. A newer
+major version is a new module path (`/v2`), reported as
+`needs_constraint_change` with an import-path note.
+
 ## Bump kinds
 
 - 🔴 **Major:** major differs; or major `0` and minor differs; or `0.0.x` and patch differs
@@ -33,6 +38,7 @@ constraint already targets a pre-release channel.
 | `shared_dependency_conflict` | `blocked` | The candidate needs a dependency version another locked package forbids |
 | `runtime_php` | `blocked` | Requires a newer PHP or extension than the project allows |
 | `runtime_node` | `blocked` | `engines` mismatch while `engine-strict` is enabled; otherwise a warning |
+| `runtime_go` | `blocked` | A candidate raises the `go` directive above the local toolchain while `GOTOOLCHAIN=local` |
 | `release_age_policy` | `cooldown` | A release-age policy withholds the candidate |
 | `release_age_policy_transitive` | `cooldown` | The candidate needs a dependency that a release-age policy withholds |
 | `abandoned` | `blocked` | The package is abandoned and the project blocks abandoned packages |

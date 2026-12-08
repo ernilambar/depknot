@@ -113,6 +113,20 @@ func TestWriteTableCondensesByDefault(t *testing.T) {
 	}
 }
 
+func TestMergeCommandsKeepsGoVersions(t *testing.T) {
+	got := mergeCommands([]string{
+		"go get example.com/a@v1.2.0",
+		"go get example.com/b@v2.0.0",
+		"npm update vendor/pkg",
+		"composer update vendor/a",
+		"run something else",
+	})
+	want := "go get example.com/a@v1.2.0 example.com/b@v2.0.0|npm update vendor/pkg|composer update vendor/a|run something else"
+	if joined := strings.Join(got, "|"); joined != want {
+		t.Errorf("mergeCommands = %q, want %q", joined, want)
+	}
+}
+
 func TestWriteTableAllUpToDate(t *testing.T) {
 	doc := NewDocument(time.Date(2026, 12, 8, 5, 30, 0, 0, time.UTC))
 	pkg := NewPackage()

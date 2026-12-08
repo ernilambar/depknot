@@ -1,0 +1,160 @@
+{
+  "schema_version": "1",
+  "generated_at": "2026-12-08T05:30:00Z",
+  "summary": {
+    "available": 4,
+    "cooldown": 0,
+    "needs_constraint_change": 1,
+    "blocked": 0,
+    "unknown": 0,
+    "suggested_commands": [
+      "go get github.com/example/pseudo@v0.1.0",
+      "go get github.com/example/needsgo@v1.1.0",
+      "go get github.com/example/retracted@v1.2.0",
+      "go get github.com/spf13/cobra@v1.10.2"
+    ]
+  },
+  "policies": [],
+  "packages": [
+    {
+      "name": "gopkg.in/yaml.v2",
+      "ecosystem": "go",
+      "manifest": "go.mod",
+      "dependency_type": "prod",
+      "installed": "v2.4.0",
+      "latest": "v3.0.1",
+      "target": null,
+      "bump": "major",
+      "status": "needs_constraint_change",
+      "reason_code": "outside_constraint",
+      "reason": "v3 is a new module path gopkg.in/yaml.v3; update imports.",
+      "blockers": [],
+      "warnings": [],
+      "next_action": {
+        "type": "none",
+        "note": "Edit the constraint to allow v3.0.1, then run your tests."
+      }
+    },
+    {
+      "name": "github.com/example/pseudo",
+      "ecosystem": "go",
+      "manifest": "go.mod",
+      "dependency_type": "prod",
+      "installed": "v0.0.0-20240101000000-abcdefabcdef",
+      "latest": "v0.1.0",
+      "target": "v0.1.0",
+      "bump": "major",
+      "status": "available",
+      "reason_code": "fits_constraint",
+      "reason": "Fits the current requirement and locked graph.",
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "runtime_unknown",
+          "message": "Local Go toolchain was not inspected; go directives were not checked."
+        }
+      ],
+      "next_action": {
+        "type": "command",
+        "command": "go get github.com/example/pseudo@v0.1.0"
+      }
+    },
+    {
+      "name": "github.com/example/needsgo",
+      "ecosystem": "go",
+      "manifest": "go.mod",
+      "dependency_type": "prod",
+      "installed": "v1.0.0",
+      "latest": "v1.1.0",
+      "target": "v1.1.0",
+      "bump": "minor",
+      "status": "available",
+      "reason_code": "fits_constraint",
+      "reason": "Fits the current requirement and locked graph.",
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "runtime_unknown",
+          "message": "Local Go toolchain was not inspected; go directives were not checked."
+        },
+        {
+          "code": "go_directive_raise",
+          "message": "Raises the go directive to 1.26."
+        }
+      ],
+      "next_action": {
+        "type": "command",
+        "command": "go get github.com/example/needsgo@v1.1.0"
+      }
+    },
+    {
+      "name": "github.com/example/retracted",
+      "ecosystem": "go",
+      "manifest": "go.mod",
+      "dependency_type": "prod",
+      "installed": "v1.0.0",
+      "latest": "v1.2.0",
+      "target": "v1.2.0",
+      "bump": "minor",
+      "status": "available",
+      "reason_code": "fits_constraint",
+      "reason": "Fits the current requirement and locked graph.",
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "runtime_unknown",
+          "message": "Local Go toolchain was not inspected; go directives were not checked."
+        }
+      ],
+      "next_action": {
+        "type": "command",
+        "command": "go get github.com/example/retracted@v1.2.0"
+      }
+    },
+    {
+      "name": "github.com/spf13/cobra",
+      "ecosystem": "go",
+      "manifest": "go.mod",
+      "dependency_type": "prod",
+      "installed": "v1.8.0",
+      "latest": "v1.10.2",
+      "target": "v1.10.2",
+      "bump": "minor",
+      "status": "available",
+      "reason_code": "fits_constraint",
+      "reason": "Fits the current requirement and locked graph.",
+      "blockers": [],
+      "warnings": [
+        {
+          "code": "runtime_unknown",
+          "message": "Local Go toolchain was not inspected; go directives were not checked."
+        },
+        {
+          "code": "raises_dependency",
+          "message": "Also upgrades github.com/spf13/pflag v1.0.5 → v1.0.9."
+        },
+        {
+          "code": "recent_release",
+          "message": "Released 30 minutes ago. Publication time is author-set."
+        }
+      ],
+      "next_action": {
+        "type": "command",
+        "command": "go get github.com/spf13/cobra@v1.10.2"
+      }
+    }
+  ],
+  "notes": [
+    {
+      "code": "pseudo_version",
+      "package": "github.com/example/pseudo",
+      "message": "Installed from a pseudo-version; tagged releases are compared."
+    },
+    {
+      "code": "replaced",
+      "package": "github.com/example/replaced",
+      "message": "Replaced by ../replaced; update analysis skipped."
+    }
+  ],
+  "errors": []
+}

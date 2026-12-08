@@ -117,6 +117,8 @@ type Release struct {
 	Engines           map[string]string
 	// Deprecated carries the registry deprecation message, if any.
 	Deprecated string
+	// Retracted marks a Go module version the module author retracted.
+	Retracted bool
 }
 
 // IgnoreRule exempts a package name pattern and optional constraint.
