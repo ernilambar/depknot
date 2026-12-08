@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.1 - 2026-12-08
 - Added: Bun text lockfile support
 - Added: Go modules support
 - Fixed: --package now exits 2 when the name is not a direct dependency
