@@ -1,22 +1,17 @@
 # depknot
 
-Explain which dependency updates are installable, which are cooling down,
-which need a constraint change, and which are blocked.
-
-Reads `composer.lock`, `package-lock.json`, and `pnpm-lock.yaml`. Read-only: it
-never installs, updates, or writes project files, and has no config file.
+Shows which dependency updates you can install now, and what blocks the rest.
+Reads `composer.lock`, `package-lock.json`, and `pnpm-lock.yaml`. Read-only.
 
 ## Install
 
-Download the `depknot_<version>_darwin_arm64.tar.gz` archive from
-[GitHub Releases](https://github.com/ernilambar/depknot/releases) and put
-`depknot` on your `PATH`. Every release publishes `checksums.txt`.
+```sh
+brew install ernilambar/tap/depknot
+```
 
-## Requirements
-
-- Apple Silicon (arm64) macOS 15 or later.
-- Network access to `repo.packagist.org` and `registry.npmjs.org` for version
-  metadata.
+Or download `depknot-darwin-arm64` from
+[GitHub Releases](https://github.com/ernilambar/depknot/releases), rename it to
+`depknot`, make it executable, and put it on your `PATH`.
 
 ## Usage
 
@@ -35,19 +30,7 @@ depknot [path]     # scan another directory
 | `-V`, `--version` | Print the version |
 | `-h`, `--help` | Show help |
 
-## Verdicts
-
-`available`, `cooldown`, `needs_constraint_change`, `blocked`, `unknown`.
-
-"Available" means the package manager can install it. It does not mean your
-code is compatible. Run your tests after updating.
-
-## Exit codes
-
-| Code | Meaning |
-|---|---|
-| 0 | Ran |
-| 2 | Tool error (bad flag, no lockfile, failure) |
+Exits 0 on success, 2 on error.
 
 ## Example
 
@@ -61,18 +44,15 @@ package.json
      26.6.11 is outside the current constraint "24.10.1".
 ```
 
-Up-to-date rows, repeated warnings, and branch-pinned packages are condensed.
-Pass `--verbose` to see every one.
+Up-to-date rows and repeated notes are condensed; `--verbose` shows all.
 
-## Privacy
+"Available" means the package manager can install it, not that your code is
+compatible. Run your tests after updating.
 
-Only package names and version queries are sent to `repo.packagist.org` and
-`registry.npmjs.org`. No telemetry, no update check, no other network calls.
+Docs: [verdicts and reason codes](docs/verdicts.md).
 
-## Docs
-
-- [Verdicts and reason codes](docs/verdicts.md)
-- [Comparison with other tools](docs/comparison.md)
+Network calls go only to `repo.packagist.org` and `registry.npmjs.org`. No
+telemetry.
 
 ## License
 

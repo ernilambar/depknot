@@ -15,11 +15,11 @@ builds:
     ldflags:
       - -s -w -X main.version={{ .Version }}
 
+# Raw binary named <name>-darwin-arm64, as the ernilambar/tap formula expects.
 archives:
   - formats:
-      - tar.gz
-    name_template: >-
-      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+      - binary
+    name_template: "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}"
 
 checksum:
   name_template: checksums.txt

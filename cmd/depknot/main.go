@@ -96,9 +96,9 @@ func runScan(cmd *cobra.Command, path string, opts *scanOptions) error {
 		Now:        time.Now,
 	}
 	doc, err := scanner.Scan(cmd.Context(), path, advisor.Options{
-		IncludeDev:  !opts.noDev,
-		Package:     opts.packageName,
-		AdvisoryAge: warnAge,
+		IncludeDev:    !opts.noDev,
+		Package:       opts.packageName,
+		WarnNewerThan: warnAge,
 	})
 	if err != nil {
 		return err

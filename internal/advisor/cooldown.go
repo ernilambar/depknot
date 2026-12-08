@@ -243,7 +243,7 @@ func cooldownNote(target, installed string) string {
 	return "No newer version is installable yet."
 }
 
-func advisoryWarning(release ecosystem.Release, now time.Time, threshold time.Duration) *render.Warning {
+func recentReleaseWarning(release ecosystem.Release, now time.Time, threshold time.Duration) *render.Warning {
 	if threshold <= 0 || release.PublishedAt.IsZero() {
 		return nil
 	}

@@ -13,12 +13,12 @@ import (
 	"github.com/ernilambar/depknot/internal/render"
 )
 
-func analyzeTask(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, advisoryAge time.Duration) scanResult {
+func analyzeTask(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, warnNewerThan time.Duration) scanResult {
 	switch task.ecosystem {
 	case "composer":
-		return analyzeComposer(ctx, eco, task, now, advisoryAge)
+		return analyzeComposer(ctx, eco, task, now, warnNewerThan)
 	case "npm", "pnpm":
-		return analyzeNode(ctx, eco, task, now, advisoryAge)
+		return analyzeNode(ctx, eco, task, now, warnNewerThan)
 	default:
 		return unknownResult(task, render.ReasonRegistryUnreachable, fmt.Sprintf("unsupported ecosystem %q", task.ecosystem))
 	}
@@ -31,7 +31,7 @@ func renderEcosystem(name string) string {
 	return string(render.EcosystemNPM)
 }
 
-func analyzeNode(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, advisoryAge time.Duration) scanResult {
+func analyzeNode(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, warnNewerThan time.Duration) scanResult {
 	pkg := basePackage(task, taskEcosystem(task))
 
 	if task.policy.Err != "" {
@@ -100,7 +100,7 @@ func analyzeNode(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, no
 	}
 
 	if !policyApplies(task.policy, task.ecosystem, task.dep.Name, latest.version) {
-		if warning := advisoryWarning(latest.release, now, advisoryAge); warning != nil {
+		if warning := recentReleaseWarning(latest.release, now, warnNewerThan); warning != nil {
 			pkg.Warnings = append(pkg.Warnings, *warning)
 		}
 	}

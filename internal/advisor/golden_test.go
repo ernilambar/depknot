@@ -41,8 +41,8 @@ func TestScanGolden(t *testing.T) {
 				Now:        func() time.Time { return time.Date(2026, 12, 8, 5, 30, 0, 0, time.UTC) },
 			}
 			doc, err := scanner.Scan(context.Background(), filepath.Join("../../testdata/scan", name), Options{
-				IncludeDev:  true,
-				AdvisoryAge: time.Hour,
+				IncludeDev:    true,
+				WarnNewerThan: time.Hour,
 			})
 			if err != nil {
 				t.Fatalf("Scan: %v", err)

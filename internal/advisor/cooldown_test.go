@@ -35,7 +35,7 @@ func TestScanCooldown(t *testing.T) {
 		},
 		policy: releaseAge(cooldownDays, true),
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusCooldown {
 		t.Fatalf("status = %q, want cooldown", pkg.Status)
@@ -77,7 +77,7 @@ func TestScanCooldownWithoutInstallableTarget(t *testing.T) {
 		},
 		policy: releaseAge(cooldownDays, true),
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusCooldown {
 		t.Fatalf("status = %q, want cooldown", pkg.Status)
@@ -101,7 +101,7 @@ func TestScanCooldownBlockDisabledIsAdvisory(t *testing.T) {
 		},
 		policy: releaseAge(cooldownDays, false),
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusAvailable {
 		t.Fatalf("status = %q, want available", pkg.Status)
@@ -128,7 +128,7 @@ func TestScanCooldownIgnorePattern(t *testing.T) {
 		},
 		policy: policy,
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusAvailable {
 		t.Fatalf("status = %q, want available", pkg.Status)
@@ -158,7 +158,7 @@ func TestScanCooldownIgnoreConstraint(t *testing.T) {
 			},
 			policy: policy,
 		}
-		doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+		doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 		if got := doc.Packages[0].Status; got != tc.want {
 			t.Errorf("ignore %s: status = %q, want %q", tc.constraint, got, tc.want)
 		}
@@ -177,7 +177,7 @@ func TestScanRuntimePHPBlocked(t *testing.T) {
 			"vendor/pkg": {{Version: "1.1.0", Requires: map[string]string{"php": "^8.1"}}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusBlocked {
 		t.Fatalf("status = %q, want blocked", pkg.Status)
@@ -202,7 +202,7 @@ func TestScanRuntimeExtensionMissing(t *testing.T) {
 			"vendor/pkg": {{Version: "1.1.0", Requires: map[string]string{"ext-gd": "*"}}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusBlocked || pkg.ReasonCode != render.ReasonRuntimePHP {
 		t.Fatalf("status = %q reason = %q, want blocked runtime_php", pkg.Status, pkg.ReasonCode)
@@ -227,7 +227,7 @@ func TestScanRuntimeAssumedPlatform(t *testing.T) {
 			"vendor/pkg": {{Version: "1.1.0", Requires: map[string]string{"php": ">=8.1"}}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusBlocked {
 		t.Fatalf("status = %q, want blocked", pkg.Status)
@@ -252,7 +252,7 @@ func TestScanTransitiveCooldown(t *testing.T) {
 		},
 		policy: releaseAge(cooldownDays, true),
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusCooldown {
 		t.Fatalf("status = %q, want cooldown", pkg.Status)
@@ -286,7 +286,7 @@ func TestScanTransitiveDependencyStillBlockedByLock(t *testing.T) {
 		},
 		policy: releaseAge(cooldownDays, true),
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusBlocked || pkg.ReasonCode != render.ReasonSharedDependencyConflict {
 		t.Fatalf("status = %q reason = %q, want blocked shared dependency", pkg.Status, pkg.ReasonCode)
@@ -306,7 +306,7 @@ func TestScanAbandonedBlocked(t *testing.T) {
 		},
 		policy: policy,
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusBlocked || pkg.ReasonCode != render.ReasonAbandoned {
 		t.Fatalf("status = %q reason = %q, want blocked abandoned", pkg.Status, pkg.ReasonCode)
@@ -316,7 +316,7 @@ func TestScanAbandonedBlocked(t *testing.T) {
 	}
 }
 
-func TestScanAdvisoryWarning(t *testing.T) {
+func TestScanRecentReleaseWarning(t *testing.T) {
 	eco := &fakeEcosystem{
 		graph: ecosystem.Graph{
 			Direct:   []ecosystem.DirectDependency{{Name: "vendor/pkg", Constraint: "^1.0"}},

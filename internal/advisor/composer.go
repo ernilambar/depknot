@@ -29,7 +29,7 @@ type evaluation struct {
 	until    time.Time
 }
 
-func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, advisoryAge time.Duration) scanResult {
+func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask, now time.Time, warnNewerThan time.Duration) scanResult {
 	pkg := render.NewPackage()
 	pkg.Name = task.dep.Name
 	pkg.Ecosystem = render.EcosystemComposer
@@ -98,7 +98,7 @@ func analyzeComposer(ctx context.Context, eco ecosystem.Ecosystem, task scanTask
 	}
 
 	if !policyApplies(task.policy, task.ecosystem, task.dep.Name, latest.version) {
-		if warning := advisoryWarning(latest.release, now, advisoryAge); warning != nil {
+		if warning := recentReleaseWarning(latest.release, now, warnNewerThan); warning != nil {
 			pkg.Warnings = append(pkg.Warnings, *warning)
 		}
 	}

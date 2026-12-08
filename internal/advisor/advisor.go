@@ -19,9 +19,9 @@ import (
 
 // Options controls a scan.
 type Options struct {
-	IncludeDev  bool
-	Package     string
-	AdvisoryAge time.Duration
+	IncludeDev    bool
+	Package       string
+	WarnNewerThan time.Duration
 }
 
 // Scanner scans projects using a set of ecosystems.
@@ -53,9 +53,9 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 		now = s.Now
 	}
 	current := now()
-	advisoryAge := opts.AdvisoryAge
-	if advisoryAge <= 0 {
-		advisoryAge = 7 * 24 * time.Hour
+	warnNewerThan := opts.WarnNewerThan
+	if warnNewerThan <= 0 {
+		warnNewerThan = 7 * 24 * time.Hour
 	}
 	doc := render.NewDocument(current)
 	info, err := os.Stat(dir)
@@ -128,7 +128,7 @@ func (s *Scanner) Scan(ctx context.Context, dir string, opts Options) (render.Do
 							err = fmt.Errorf("internal failure analyzing %s: %v", tasks[i].dep.Name, r)
 						}
 					}()
-					projectResults[i] = analyzeTask(groupCtx, eco, tasks[i], current, advisoryAge)
+					projectResults[i] = analyzeTask(groupCtx, eco, tasks[i], current, warnNewerThan)
 					return nil
 				})
 			}

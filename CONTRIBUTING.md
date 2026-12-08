@@ -117,8 +117,9 @@ git push origin v0.1.0
 ```
 
 `.github/workflows/release.yml` runs GoReleaser v2 on the tag: it builds the
-darwin/arm64 binary, writes `checksums.txt`, and publishes the GitHub Release.
-Homebrew packaging is maintained outside this repository.
+`depknot-darwin-arm64` binary, writes `checksums.txt`, and publishes the GitHub
+Release. Then bump the formula in the tap: `bin/release-formula depknot <version>`
+(first release: `bin/add-formula`).
 
 Validate the config and a snapshot build locally before tagging (install
 GoReleaser v2 with `brew install goreleaser`):

@@ -28,7 +28,7 @@ func TestScanNodeAvailable(t *testing.T) {
 			"vendor/pkg": {{Version: "1.1.0"}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusAvailable || pkg.Ecosystem != render.EcosystemNPM {
 		t.Fatalf("pkg = %+v", pkg)
@@ -53,7 +53,7 @@ func TestScanNodeNeedsConstraintChange(t *testing.T) {
 		),
 		releases: map[string][]ecosystem.Release{"vendor/pkg": {{Version: "2.0.0"}}},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	if doc.Packages[0].Status != render.StatusNeedsConstraintChange {
 		t.Errorf("status = %q", doc.Packages[0].Status)
 	}
@@ -70,7 +70,7 @@ func TestScanNodePrereleaseIgnored(t *testing.T) {
 			"vendor/pkg": {{Version: "2.0.0-beta.1"}, {Version: "1.0.1"}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	if doc.Packages[0].Latest != "1.0.1" {
 		t.Errorf("latest = %q, want 1.0.1", doc.Packages[0].Latest)
 	}
@@ -89,7 +89,7 @@ func TestScanNodePeerBlocked(t *testing.T) {
 			"vendor/pkg": {{Version: "2.0.0", Peers: map[string]string{"react": "^19.0.0"}}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusBlocked || pkg.ReasonCode != render.ReasonPeerConflict {
 		t.Fatalf("status = %q reason = %q", pkg.Status, pkg.ReasonCode)
@@ -111,7 +111,7 @@ func TestScanNodePeerWarnsWhenNotStrict(t *testing.T) {
 			"vendor/pkg": {{Version: "2.0.0", Peers: map[string]string{"react": "^19.0.0"}}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusAvailable {
 		t.Fatalf("status = %q", pkg.Status)
@@ -138,7 +138,7 @@ func TestScanNodePeerFromLockedPackage(t *testing.T) {
 		},
 		releases: map[string][]ecosystem.Release{"vendor/pkg": {{Version: "2.0.0"}}},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusBlocked || pkg.ReasonCode != render.ReasonPeerConflict {
 		t.Fatalf("status = %q reason = %q", pkg.Status, pkg.ReasonCode)
@@ -160,7 +160,7 @@ func TestScanNodeEngineMismatch(t *testing.T) {
 		"vendor/pkg": {{Version: "1.1.0", Engines: map[string]string{"node": ">=20"}}},
 	}
 	eco := &fakeEcosystem{name: "npm", graph: base, releases: releases}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusAvailable || !hasWarning(pkg, "engine_mismatch") {
 		t.Fatalf("status = %q warnings = %+v", pkg.Status, pkg.Warnings)
@@ -168,7 +168,7 @@ func TestScanNodeEngineMismatch(t *testing.T) {
 
 	base.EngineStrict = true
 	eco = &fakeEcosystem{name: "npm", graph: base, releases: releases}
-	doc = scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc = scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg = doc.Packages[0]
 	if pkg.Status != render.StatusBlocked || pkg.ReasonCode != render.ReasonRuntimeNode {
 		t.Fatalf("status = %q reason = %q", pkg.Status, pkg.ReasonCode)
@@ -186,7 +186,7 @@ func TestScanNodeEngineUnknown(t *testing.T) {
 			"vendor/pkg": {{Version: "1.1.0", Engines: map[string]string{"node": ">=20"}}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusAvailable || !hasWarning(pkg, "runtime_unknown") {
 		t.Fatalf("status = %q warnings = %+v", pkg.Status, pkg.Warnings)
@@ -208,7 +208,7 @@ func TestScanNodeCooldown(t *testing.T) {
 		},
 		policy: releaseAge(7*24*time.Hour, true),
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusCooldown {
 		t.Fatalf("status = %q", pkg.Status)
@@ -236,7 +236,7 @@ func TestScanNodeAliasUsesRegistryName(t *testing.T) {
 			"wp-prettier": {{Version: "3.9.7"}},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Name != "prettier" {
 		t.Errorf("name = %q", pkg.Name)
@@ -267,7 +267,7 @@ func TestScanNodeCutoff(t *testing.T) {
 		},
 		policy: policy,
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Status != render.StatusCooldown {
 		t.Fatalf("status = %q", pkg.Status)
@@ -295,7 +295,7 @@ func TestScanNodeSkipsDeprecatedVersions(t *testing.T) {
 			},
 		},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	pkg := doc.Packages[0]
 	if pkg.Latest != "1.0.1" {
 		t.Errorf("latest = %q, want 1.0.1", pkg.Latest)
@@ -315,7 +315,7 @@ func TestScanReportsManagerWarning(t *testing.T) {
 		),
 		releases: map[string][]ecosystem.Release{"vendor/pkg": {{Version: "1.0.0"}}},
 	}
-	doc := scanFake(t, eco, Options{IncludeDev: true, AdvisoryAge: time.Hour})
+	doc := scanFake(t, eco, Options{IncludeDev: true, WarnNewerThan: time.Hour})
 	found := false
 	for _, note := range doc.Notes {
 		if note.Code == "manager_selection" {
