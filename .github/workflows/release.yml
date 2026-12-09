@@ -56,3 +56,9 @@ jobs:
             --verify-tag \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             dist/depknot-darwin-arm64 dist/checksums.txt
+      - name: Bump Homebrew tap
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          gh workflow run bump.yml --repo ernilambar/homebrew-tap \
+            -f formula=depknot -f version="${GITHUB_REF_NAME#v}"
