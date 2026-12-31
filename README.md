@@ -2,11 +2,10 @@
 
 Shows which dependency updates you can install now, and what blocks the rest.
 
-[![Latest release](https://img.shields.io/github/v/release/ernilambar/depknot?style=flat&logo=github&label=release&color=007ec6)](https://github.com/ernilambar/depknot/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/ernilambar/depknot/ci.yml?branch=main&style=flat&logo=github&label=CI)](https://github.com/ernilambar/depknot/actions/workflows/ci.yml)
-[![macOS 15 or later, Apple Silicon](https://img.shields.io/badge/macOS%2015%2B-Apple%20Silicon-007ec6?style=flat&logo=apple)](#install)
-[![Go 1.26 or later](https://img.shields.io/github/go-mod/go-version/ernilambar/depknot?style=flat&logo=go&logoColor=white&label=Go&color=007ec6)](https://go.dev)
-[![License](https://img.shields.io/github/license/ernilambar/depknot?style=flat&label=License&color=007ec6)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/ernilambar/depknot?label=release&color=blue)](https://github.com/ernilambar/depknot/releases/latest)
+[![CI status](https://img.shields.io/github/actions/workflow/status/ernilambar/depknot/ci.yml?branch=main&label=CI)](https://github.com/ernilambar/depknot/actions/workflows/ci.yml)
+[![Supported platforms](https://img.shields.io/badge/platform-macOS%2015%2B-blue?logo=apple)](#install)
+[![License](https://img.shields.io/github/license/ernilambar/depknot?label=license&color=blue)](LICENSE)
 
 ## Features
 
