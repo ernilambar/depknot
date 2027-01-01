@@ -21,7 +21,8 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 - Lint: `golangci-lint run`
 - Format: `gofmt -w .`
 - Format check: `gofmt -l .`
-- Changelog: `npx --yes @nilambar/flatlog@3.3.0 <command>` (`bullet`, `release`, `next`, `validate`); needs Node
+- Markdown format: `npx prettier@3 --write "**/*.md"` after editing any Markdown file
+- Changelog: `npx --yes @nilambar/flatlog@3.4.0 <command>` (`bullet`, `release`, `next`, `validate`); needs Node
 
 ## Conventions
 
@@ -42,4 +43,5 @@ go vet ./...
 go build ./...
 go test -race ./...
 golangci-lint run
+npx prettier@3 --check "**/*.md"
 ```
